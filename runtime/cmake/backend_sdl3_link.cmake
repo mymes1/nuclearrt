@@ -4,54 +4,22 @@ if(PLATFORM_WINDOWS)
     foreach(sdl_target IN ITEMS SDL3::SDL3 SDL3_image::SDL3_image SDL3_ttf::SDL3_ttf)
         if(TARGET ${sdl_target})
             add_custom_command(
-                TARGET ${RUNTIME_TARGET} POST_BUILD
+                TARGET ${PROJECT_NAME} POST_BUILD
                 COMMAND ${CMAKE_COMMAND} -E copy_if_different
                     $<TARGET_FILE:${sdl_target}>
-                    $<TARGET_FILE_DIR:${RUNTIME_TARGET}>
+                    $<TARGET_FILE_DIR:${PROJECT_NAME}>
             )
         endif()
     endforeach()
 endif()
 
-if(PLATFORM_ANDROID)
-    # SDL3 is built from source by the same CMake project, so its include
-    # directories come from the target instead of an installed package.
-    if(TARGET SDL3::Headers)
-        target_link_libraries(${RUNTIME_TARGET} PRIVATE SDL3::Headers)
-    endif()
-elseif(NOT PLATFORM_WEB)
-    target_include_directories(${RUNTIME_TARGET} PRIVATE ${SDL3_INCLUDE_DIRS})
-    target_include_directories(${RUNTIME_TARGET} PRIVATE ${SDL3_image_INCLUDE_DIRS})
-    target_include_directories(${RUNTIME_TARGET} PRIVATE ${SDL3_ttf_INCLUDE_DIRS})
+if(NOT PLATFORM_WEB)
+    target_include_directories(${PROJECT_NAME} PRIVATE ${SDL3_INCLUDE_DIRS})
+    target_include_directories(${PROJECT_NAME} PRIVATE ${SDL3_image_INCLUDE_DIRS})
+    target_include_directories(${PROJECT_NAME} PRIVATE ${SDL3_ttf_INCLUDE_DIRS})
 endif()
 
-if(PLATFORM_ANDROID)
-    # SDL3 is built from source for Android. It has to be the shared library: the
-    # Java activity loads libSDL3.so and calls SDL_main() in libmain.so, and SDL
-    # keeps its state in whichever copy the JNI glue lives in.
-    if(TARGET SDL3::SDL3-shared)
-        target_link_libraries(${RUNTIME_TARGET} PUBLIC SDL3::SDL3-shared)
-    elseif(TARGET SDL3-shared)
-        target_link_libraries(${RUNTIME_TARGET} PUBLIC SDL3-shared)
-    else()
-        target_link_libraries(${RUNTIME_TARGET} PUBLIC SDL3::SDL3)
-    endif()
-
-    # SDL_ttf is static here (SDL3_ttf only builds a shared library when
-    # BUILD_SHARED_LIBS is on for its own scope, which is turned off below).
-    if(TARGET SDL3_ttf::SDL3_ttf)
-        target_link_libraries(${RUNTIME_TARGET} PRIVATE SDL3_ttf::SDL3_ttf)
-    elseif(TARGET SDL3_ttf)
-        target_link_libraries(${RUNTIME_TARGET} PRIVATE SDL3_ttf)
-    elseif(TARGET SDL3_ttf-static)
-        target_link_libraries(${RUNTIME_TARGET} PRIVATE SDL3_ttf-static)
-    endif()
-
-    target_link_libraries(${RUNTIME_TARGET} PRIVATE ${OPENGLES_FRAMEWORK} ${EGL_FRAMEWORK} log android)
-    return()
-endif()
-
-target_link_libraries(${RUNTIME_TARGET} PUBLIC 
+target_link_libraries(${PROJECT_NAME} PUBLIC 
     SDL3::SDL3
     SDL3_image::SDL3_image
     SDL3_ttf::SDL3_ttf
@@ -59,11 +27,11 @@ target_link_libraries(${RUNTIME_TARGET} PUBLIC
 )
 
 if(PLATFORM_WINDOWS)
-    target_link_libraries(${RUNTIME_TARGET} PRIVATE winmm OpenGL::GL libglew_static)
+    target_link_libraries(${PROJECT_NAME} PRIVATE winmm OpenGL::GL libglew_static)
 elseif(PLATFORM_LINUX)
-    target_link_libraries(${RUNTIME_TARGET} PRIVATE X11 OpenGL::GL libglew_static m pthread)
+    target_link_libraries(${PROJECT_NAME} PRIVATE X11 OpenGL::GL libglew_static m pthread)
 elseif(PLATFORM_MACOS)
-    target_link_libraries(${RUNTIME_TARGET} PRIVATE "-framework OpenGL")
+    target_link_libraries(${PROJECT_NAME} PRIVATE "-framework OpenGL")
 elseif (PLATFORM_IOS)
-    target_link_libraries(${RUNTIME_TARGET} PRIVATE ${OPENGLES_FRAMEWORK})
+    target_link_libraries(${PROJECT_NAME} PRIVATE ${OPENGLES_FRAMEWORK})
 endif()

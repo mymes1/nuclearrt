@@ -34,7 +34,7 @@ public class ExtensionFolderExporter : BaseExporter
 				if (common.ExtensionOffset == 0 || common.ExtensionData == null)
 					continue;
 
-				ExtensionExporter extension = ExtensionExporterRegistry.GetExporterForObject(oi.Value, oi.Key)!;
+				ExtensionExporter extension = ExtensionExporterRegistry.GetExporter(common.Identifier);
 				if (extension == null)
 					continue;
 

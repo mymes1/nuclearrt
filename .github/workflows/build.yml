@@ -1,0 +1,102 @@
+name: Build
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # The exporter is the part that has to be checked most often: it is plain C#
+  # and a mistake there silently produces broken C++ in the output.
+  exporter:
+    name: Exporter (C#)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "9.0.x"
+
+      # Targets net9.0-windows because the packer uses System.Drawing. It compiles
+      # on Linux; WindowsForms/WPF stay disabled so no desktop SDK is needed.
+      - name: Restore
+        working-directory: exporter
+        run: dotnet restore
+
+      - name: Build
+        working-directory: exporter
+        run: dotnet build --no-restore --configuration Release --verbosity normal
+
+  # The runtime is only interesting once it actually links, since the extension
+  # objects are compiled into the same target as the rest of the engine.
+  runtime-linux:
+    name: Runtime (Linux)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y \
+            build-essential cmake ninja-build pkg-config \
+            libasound2-dev libpulse-dev libaudio-dev libjack-dev \
+            libx11-dev libxext-dev libxrandr-dev libxfixes-dev libxcursor-dev \
+            libxi-dev libxss-dev libxkbcommon-dev libwayland-dev libdecor-0-dev \
+            libegl1-mesa-dev libgles2-mesa-dev libgl1-mesa-dev \
+            libdrm-dev libgbm-dev libudev-dev libdbus-1-dev
+
+      # SDL3, SDL3_ttf and GLEW are fetched by the build itself, so the network is
+      # the only other requirement.
+      - name: Configure
+        run: cmake -S runtime -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: cmake --build build --parallel
+
+  # Compiling SDL once is slow; the runtime cross-compiled to Android is the
+  # target this whole branch is about, so it gets its own job.
+  runtime-android:
+    name: Runtime (Android)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install NDK
+        run: |
+          sdkmanager --install "ndk;28.2.13676358"
+          echo "ANDROID_NDK_HOME=$ANDROID_SDK_ROOT/ndk/28.2.13676358" >> "$GITHUB_ENV"
+
+      - name: Configure
+        run: |
+          cmake -S runtime -B build-android -G Ninja \
+            -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=arm64-v8a \
+            -DANDROID_PLATFORM=android-21 \
+            -DANDROID_STL=c++_static \
+            -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: cmake --build build-android --parallel

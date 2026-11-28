@@ -16,10 +16,6 @@ public:
 
 	void GenerateEvent(int conditionId);
 
-	// Removes the instance at the end of the frame, the same way the built in
-	// Destroy action does.
-	void Destroy();
-
 	bool Visible = true;
 };
 

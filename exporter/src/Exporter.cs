@@ -65,9 +65,5 @@ public class Exporter
 		_effectBankExporter.Export();
 		_frameExporter.Export();
 		_iconExporter.Export();
-
-		// Report any extension this game uses that has no exporter yet, so support
-		// can be added against real identifiers rather than guessed ones.
-		ObjectInfoExporter.WriteUnresolvedExtensionReport(OutputPath.FullName);
 	}
 }

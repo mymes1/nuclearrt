@@ -4,7 +4,5 @@ public enum BuildType
 	WindowsDebug,
 	WindowsRelease,
 	Web,
-	Switch,
-	AndroidDebug,
-	AndroidRelease
+	Switch
 }

@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Text;
 
 public class Compiler
 {
@@ -68,83 +67,6 @@ public class Compiler
 				throw new Exception("WSL failed to generate the project files");
 			}
 		}
-		else if (buildType == BuildType.AndroidDebug || buildType == BuildType.AndroidRelease)
-		{
-			CompileAndroid(buildType == BuildType.AndroidDebug, outputPath);
-		}
-	}
-
-	/// <summary>
-	/// Builds the Gradle project written by <see cref="AndroidExporter"/> into an
-	/// APK. Everything runs through the generated wrapper, so the Android SDK/NDK
-	/// only has to be discoverable (ANDROID_HOME or local.properties).
-	/// </summary>
-	void CompileAndroid(bool debug, DirectoryInfo outputPath)
-	{
-		DirectoryInfo androidDir = new DirectoryInfo(Path.Combine(outputPath.FullName, "android"));
-		if (!androidDir.Exists)
-		{
-			throw new Exception("The Android project was not exported (android folder is missing)");
-		}
-
-		DirectoryInfo jniDir = new DirectoryInfo(Path.Combine(androidDir.FullName, "app", "jni"));
-		if (!Directory.Exists(Path.Combine(jniDir.FullName, "SDL")))
-		{
-			throw new Exception("SDL3 sources are missing from app/jni/SDL. Run android/configure_android.sh first.");
-		}
-
-		string task = debug ? "assembleDebug" : "assembleRelease";
-
-		CTFAK.Utils.Logger.Log($"Running gradle {task}...");
-		int exitCode = RunProcess(GetGradleCommand(), $"{GetGradleArguments()} {task}", androidDir.FullName);
-		if (exitCode != 0)
-		{
-			CTFAK.Utils.Logger.Log($"Gradle failed with exit code {exitCode}");
-			throw new Exception("Android build failed");
-		}
-
-		// copy the apk next to the project so it is easy to find
-		DirectoryInfo apkDir = new DirectoryInfo(Path.Combine(androidDir.FullName, "app", "build", "outputs", "apk"));
-		if (!apkDir.Exists)
-		{
-			CTFAK.Utils.Logger.Log("APK output folder was not found, check the Gradle log above.");
-			return;
-		}
-
-		FileInfo? apk = apkDir.GetFiles("*.apk", SearchOption.AllDirectories)
-			.OrderByDescending(f => f.LastWriteTime)
-			.FirstOrDefault();
-
-		if (apk != null)
-		{
-			string destination = Path.Combine(outputPath.FullName, apk.Name);
-			apk.CopyTo(destination, true);
-			CTFAK.Utils.Logger.Log($"APK written to {destination}");
-		}
-		else
-		{
-			CTFAK.Utils.Logger.Log("No APK was produced, check the Gradle log above.");
-		}
-	}
-
-	static string GetGradleCommand()
-	{
-		if (OperatingSystem.IsWindows())
-		{
-			return "cmd.exe";
-		}
-
-		return "bash";
-	}
-
-	static string GetGradleArguments()
-	{
-		if (OperatingSystem.IsWindows())
-		{
-			return "/c gradlew.bat";
-		}
-
-		return "./gradlew";
 	}
 
 	static string ToWslPath(string windowsPath)

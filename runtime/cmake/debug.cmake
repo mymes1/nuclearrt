@@ -28,12 +28,6 @@ if(NOT PLATFORM_WEB)
         ${IMGUI_PATH}
         ${IMGUI_PATH}/backends
     )
-
-    # The SDL3 backend uses OpenGL ES on Android and iOS, which needs the
-    # ImGui GLES3 implementation.
-    if(PLATFORM_ANDROID OR PLATFORM_IOS)
-        add_compile_definitions(IMGUI_IMPL_OPENGL_ES3)
-    endif()
 else()
     set(IMGUI_SOURCES "")
 endif()

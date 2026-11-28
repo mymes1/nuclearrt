@@ -6,7 +6,7 @@ using CTFAK.Utils;
 public class ButtonObjectExporter : ExtensionExporter
 {
 	public override string ObjectIdentifier => "0ntB";
-	public override string ExtensionName => "Button";
+	public override string ExtensionName => "kcbutton";
 	public override string CppClassName => "ButtonObjectExtension";
 
 	public override string ExportExtension(byte[] extensionData)

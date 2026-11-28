@@ -613,8 +613,8 @@ public class ExpressionConverter
 			case 6: return "Lives";
 			case 7: return "Counter";
 			case >= 32:
-				ObjectInfo objectData = Exporter.Instance.GameData.frameitems[objectInfo];
-				ExtensionExporter exporter = ExtensionExporterRegistry.GetExporterForObject(objectData, objectInfo)!;
+				ObjectCommon common = Exporter.Instance.GameData.frameitems[objectInfo].properties as ObjectCommon;
+				ExtensionExporter exporter = ExtensionExporterRegistry.GetExporter(common.Identifier);
 				return exporter?.CppClassName ?? "Extension";
 			default: return "ObjectInstance";
 		}
