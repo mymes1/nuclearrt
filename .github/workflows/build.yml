@@ -133,6 +133,16 @@ jobs:
       - name: Generate project files
         run: python3 .github/scripts/generate_placeholders.py --runtime runtime
 
+      - name: Probe platform detection
+        run: |
+          cat > /tmp/probe.cmake <<'CMAKE'
+          message(STATUS "PROBE ANDROID=${ANDROID} WIN32=${WIN32} UNIX=${UNIX} APPLE=${APPLE} PLATFORM_ANDROID=${PLATFORM_ANDROID} PLATFORM_LINUX=${PLATFORM_LINUX}")
+          CMAKE
+          cmake -S runtime -B /tmp/probe --toolchain "$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-21 -DANDROID_STL=c++_static \
+            -DCMAKE_PROJECT_INCLUDE=/tmp/probe.cmake -DCMAKE_BUILD_TYPE=Release 2>&1 | grep -E "PROBE|CMake Error" | head -10
+          echo "probe done"
+
       - name: Configure
         run: |
           cmake -S runtime -B build-android -G Ninja \
