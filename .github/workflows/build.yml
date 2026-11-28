@@ -51,11 +51,13 @@ jobs:
           sudo apt-get update
           sudo apt-get install --no-install-recommends -y \
             build-essential cmake ninja-build pkg-config \
-            libasound2-dev libpulse-dev libaudio-dev libjack-dev \
+            libasound2-dev libpulse-dev libaudio-dev libjack-dev libsndio-dev \
             libx11-dev libxext-dev libxrandr-dev libxfixes-dev libxcursor-dev \
-            libxi-dev libxss-dev libxkbcommon-dev libwayland-dev libdecor-0-dev \
-            libegl1-mesa-dev libgles2-mesa-dev libgl1-mesa-dev \
-            libdrm-dev libgbm-dev libudev-dev libdbus-1-dev
+            libxi-dev libxss-dev libxkbcommon-dev libxtst-dev \
+            libwayland-dev libdecor-0-dev \
+            libegl1-mesa-dev libgles2-mesa-dev libgl1-mesa-dev libglu1-mesa-dev \
+            libdrm-dev libgbm-dev libudev-dev libdbus-1-dev libibus-1.0-dev \
+            libthai-dev libunwind-dev libpipewire-0.3-dev
 
       # SDL3, SDL3_ttf and GLEW are fetched by the build itself, so the network is
       # the only other requirement.
@@ -80,9 +82,16 @@ jobs:
             [ -f "$f" ] || continue
             # Annotations are the one output that can be read back through the
             # API, so emit the interesting lines as ::error:: records.
-            grep -iE "error|undefined reference|fatal" "$f" | head -40 | while IFS= read -r line; do
+            grep -iE "error|undefined reference|fatal" "$f" | head -25 | while IFS= read -r line; do
               echo "::error title=$f::$line"
             done
+            # The lines after the first error carry the detail, e.g. the missing
+            # dependency SDL names.
+            ln=$(grep -n -m1 -iE "CMake Error" "$f" | cut -d: -f1)
+            if [ -n "$ln" ]; then
+              ctx=$(sed -n "${ln},$((ln+14))p" "$f" | tr '\n' ' ' | cut -c1-900)
+              echo "::error title=$f (context)::$ctx"
+            fi
             echo "::error title=$f (tail)::$(tail -6 "$f" | tr '\n' ' ')"
           done
 
@@ -144,8 +153,15 @@ jobs:
             [ -f "$f" ] || continue
             # Annotations are the one output that can be read back through the
             # API, so emit the interesting lines as ::error:: records.
-            grep -iE "error|undefined reference|fatal" "$f" | head -40 | while IFS= read -r line; do
+            grep -iE "error|undefined reference|fatal" "$f" | head -25 | while IFS= read -r line; do
               echo "::error title=$f::$line"
             done
+            # The lines after the first error carry the detail, e.g. the missing
+            # dependency SDL names.
+            ln=$(grep -n -m1 -iE "CMake Error" "$f" | cut -d: -f1)
+            if [ -n "$ln" ]; then
+              ctx=$(sed -n "${ln},$((ln+14))p" "$f" | tr '\n' ' ' | cut -c1-900)
+              echo "::error title=$f (context)::$ctx"
+            fi
             echo "::error title=$f (tail)::$(tail -6 "$f" | tr '\n' ' ')"
           done
