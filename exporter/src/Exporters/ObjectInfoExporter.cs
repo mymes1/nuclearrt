@@ -55,12 +55,14 @@ public class ObjectInfoExporter : BaseExporter
 	// instead of guessing them.
 	private static readonly Dictionary<string, HashSet<string>> UnresolvedExtensions = new();
 
-	private static void RecordUnresolvedExtension(string identifier, string objectName)
+	private static void RecordUnresolvedExtension(string identifier, string objectName, string? extensionName)
 	{
-		if (!UnresolvedExtensions.TryGetValue(identifier, out HashSet<string>? names))
+		string key = string.IsNullOrEmpty(extensionName) ? identifier : extensionName;
+
+		if (!UnresolvedExtensions.TryGetValue(key, out HashSet<string>? names))
 		{
 			names = new HashSet<string>();
-			UnresolvedExtensions[identifier] = names;
+			UnresolvedExtensions[key] = names;
 		}
 
 		names.Add(objectName);
@@ -73,13 +75,12 @@ public class ObjectInfoExporter : BaseExporter
 
 		StringBuilder report = new();
 		report.AppendLine("# Extensions used by this game that NuclearRT does not support yet");
-		report.AppendLine("# Format: <identifier>  <escaped identifier>  <object names>");
+		report.AppendLine("# Format: <extension name or identifier>  <object names>");
 		report.AppendLine();
 
 		foreach (var entry in UnresolvedExtensions.OrderBy(e => e.Key))
 		{
-			string escaped = entry.Key.ToCharArray().Select(c => $"\\u{((int)c):X4}").Aggregate((a, b) => a + b);
-			report.AppendLine($"{entry.Key}\t{escaped}\t{string.Join(", ", entry.Value.OrderBy(n => n))}");
+			report.AppendLine($"{entry.Key}\t{string.Join(", ", entry.Value.OrderBy(n => n))}");
 		}
 
 		FileUtils.SaveFile(Path.Combine(outputDirectory, "unresolved_extensions.txt"), report.ToString());
@@ -133,7 +134,7 @@ public class ObjectInfoExporter : BaseExporter
 					// Unresolved extensions would silently produce a bare Extension
 					// object, so name them in the log where they are easy to collect.
 					Logger.Log($"No exporter for extension \"{common.Identifier}\" (object \"{objectInfo.name}\"), identifier {escapedIdentifier}");
-					RecordUnresolvedExtension(common.Identifier, objectInfo.name);
+					RecordUnresolvedExtension(common.Identifier, objectInfo.name, ExtensionExporterRegistry.ExtensionDisplayName(objectInfo.handle, objectInfo.name));
 				}
 			}
 		}

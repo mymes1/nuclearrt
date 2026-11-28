@@ -181,9 +181,15 @@ public abstract class ExtensionExporter
 		return $"0 /* Extension expression {ExtensionName}:{expression.Num} not implemented */";
 	}
 
-	public bool CanHandle(string extensionName)
+	public virtual bool CanHandle(string? extensionName)
 	{
-		return ObjectIdentifier.Equals(extensionName, StringComparison.OrdinalIgnoreCase);
+		if (string.IsNullOrEmpty(extensionName))
+			return false;
+
+		// Identifiers are preferred, but the display name is accepted too so an
+		// extension is still found when only its name is known.
+		return ObjectIdentifier.Equals(extensionName, StringComparison.OrdinalIgnoreCase)
+			|| ExtensionName.Equals(extensionName, StringComparison.OrdinalIgnoreCase);
 	}
 
 	protected string CreateExtension(string parameters)

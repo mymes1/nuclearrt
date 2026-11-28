@@ -7,7 +7,7 @@ using CTFAK.MMFParser.EXE.Loaders.Events.Parameters;
 public class IniExporter : ExtensionExporter
 {
 	public override string ObjectIdentifier => "0INI";
-	public override string ExtensionName => "kcini";
+	public override string ExtensionName => "Ini";
 	public override string CppClassName => "IniExtension";
 
 	public override string ExportExtension(byte[] extensionData)

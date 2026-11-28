@@ -13,18 +13,11 @@ using CTFAK.MMFParser.EXE.Loaders.Events.Parameters;
 /// </summary>
 public class AssArrayExporter : ExtensionExporter
 {
-	// The AssArray object is a third-party DLL extension; its identifier is not
-	// published. Every game that uses it embeds the same identifier, so allow
-	// the common spellings while the exact value is being confirmed.
+	// The MFA identifies this extension by name; the identifier is not present in
+	// editor saved files, so resolution goes through ExtensionName.
 	public override string ObjectIdentifier => "AssArray";
 	public override string ExtensionName => "AssArray Object";
 	public override string CppClassName => "AssArrayExtension";
-
-	public bool CanHandle(string extensionName)
-	{
-		return extensionName.StartsWith("AssArray", StringComparison.OrdinalIgnoreCase)
-			|| ObjectIdentifier.Equals(extensionName, StringComparison.OrdinalIgnoreCase);
-	}
 
 	// The object has no creation parameters in the format.
 	public override string ExportExtension(byte[] extensionData) => CreateExtension("");
