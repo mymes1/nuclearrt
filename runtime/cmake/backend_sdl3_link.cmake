@@ -47,7 +47,15 @@ if(PLATFORM_ANDROID)
         target_link_libraries(${RUNTIME_TARGET} PRIVATE SDL3_ttf-static)
     endif()
 
+    # GLESv2/EGL are set by name in backend_sdl3_setup.cmake; -lGLESv2 -lEGL is
+    # what the NDK toolchain expects.
     target_link_libraries(${RUNTIME_TARGET} PRIVATE ${OPENGLES_FRAMEWORK} ${EGL_FRAMEWORK} log android)
+
+    # The NDK links shared libraries with --no-undefined, which fails on the
+    # GLES 3.0 entry points (glGenVertexArrays, glBlitFramebuffer, ...) that the
+    # platform driver provides at runtime rather than any library on the link
+    # line. Allow them to stay unresolved.
+    target_link_options(${RUNTIME_TARGET} PRIVATE "-Wl,--allow-shlib-undefined")
     return()
 endif()
 
