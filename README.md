@@ -43,9 +43,28 @@ NuclearRT is a fast, open-source, cross-platform C++ runtime for Clickteam Fusio
 - Switch:
   - DevkitPro, SDL2 Portlibs
 - Android:
-  - Android SDK 35 + NDK 27.2.12479018
-  - CMake 3.22.1 (through the SDK manager)
+  - Android SDK 35 + NDK 28.2.13676358
+  - CMake 3.22.1 or newer (through the SDK manager)
   - JDK 17
+
+## Continuous integration
+
+Every push runs [`.github/workflows/build.yml`](.github/workflows/build.yml),
+which builds the three parts of the project in parallel and uploads what it
+produced:
+
+| Job | Produces |
+| --- | --- |
+| Exporter (C#) | `exporter` artifact (`exporter.dll`) |
+| Runtime (Linux) | `runtime-linux` artifact (`nuclearrt-runtime`) |
+| Runtime (Android) | `runtime-android` artifact (`libmain.so`, arm64-v8a) |
+
+The runtime has no `ObjectFactory`/`FrameFactory` until the exporter writes them
+from a game, so each runtime job first runs
+[`.github/scripts/generate_placeholders.py`](.github/scripts/generate_placeholders.py)
+to fill the `*.template.*` stencils with a trivial one frame project. That is the
+same layout the exporter produces, so CI compiles exactly the code a real export
+would.
 
 ## Usage
 
