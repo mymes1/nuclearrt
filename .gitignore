@@ -503,3 +503,17 @@ runtime/build/switch/build
 #Plugin
 plugin/*.bld
 
+
+# Files the exporter generates from the .template sources for a specific game.
+# CI regenerates them with .github/scripts/generate_placeholders.py.
+runtime/include/ObjectFactory.h
+runtime/include/GeneratedFrame*.h
+runtime/include/EffectBank.h
+runtime/source/ObjectFactory.cpp
+runtime/source/FrameFactory.cpp
+runtime/source/Frame[0-9]*.cpp
+runtime/source/EffectBank.cpp
+runtime/source/FontBank.cpp
+runtime/source/ImageBank.cpp
+runtime/source/SoundBank.cpp
+runtime/source/AppData.cpp

@@ -59,6 +59,11 @@ jobs:
             libdrm-dev libgbm-dev libudev-dev libdbus-1-dev libibus-1.0-dev \
             libthai-dev libunwind-dev libpipewire-0.3-dev
 
+      # The runtime has no ObjectFactory/FrameFactory until the exporter writes
+      # them from a game, so generate a trivial one-frame project first.
+      - name: Generate project files
+        run: python3 .github/scripts/generate_placeholders.py --runtime runtime
+
       # SDL3, SDL3_ttf and GLEW are fetched by the build itself, so the network is
       # the only other requirement.
       - name: Configure
@@ -122,6 +127,11 @@ jobs:
           sdkmanager --install "ndk;28.2.13676358"
           echo "ANDROID_NDK_HOME=${ANDROID_SDK_ROOT}/ndk/28.2.13676358" >> "$GITHUB_ENV"
           test -f "${ANDROID_SDK_ROOT}/ndk/28.2.13676358/build/cmake/android.toolchain.cmake"
+
+      # The runtime has no ObjectFactory/FrameFactory until the exporter writes
+      # them from a game, so generate a trivial one-frame project first.
+      - name: Generate project files
+        run: python3 .github/scripts/generate_placeholders.py --runtime runtime
 
       - name: Configure
         run: |
