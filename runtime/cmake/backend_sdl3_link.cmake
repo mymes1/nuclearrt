@@ -50,12 +50,25 @@ if(PLATFORM_ANDROID)
     # Link the NDK's own GLESv2/EGL by absolute path. Passing them by name was
     # not reliably resolved for this target, and the NDK stub libraries are what
     # provide the GLES 3.0 entry points for the API level being built.
-    set(_gles_dir "${CMAKE_SYSROOT}/usr/lib/${CMAKE_ANDROID_ARCH_ABI}/${ANDROID_PLATFORM_LEVEL}")
-    if(NOT EXISTS "${_gles_dir}/libGLESv2.so")
-        file(GLOB _gles_candidates "${CMAKE_SYSROOT}/usr/lib/${CMAKE_ANDROID_ARCH_ABI}/*/libGLESv2.so")
-        list(SORT _gles_candidates)
+    # CMAKE_SYSROOT is not populated yet at this point, so derive the sysroot
+    # from the NDK location the toolchain file provides.
+    set(_ndk_sysroot "${CMAKE_ANDROID_NDK}/toolchains/llvm/prebuilt/${ANDROID_HOST_TAG}/sysroot")
+    if(NOT ANDROID_HOST_TAG)
+        set(_ndk_sysroot "${CMAKE_ANDROID_NDK}/toolchains/llvm/prebuilt/linux-x86_64/sysroot")
+    endif()
+
+    file(GLOB _gles_candidates
+        "${_ndk_sysroot}/usr/lib/${CMAKE_ANDROID_ARCH_ABI}/*/libGLESv2.so")
+    list(SORT _gles_candidates)
+    if(_gles_candidates)
         list(GET _gles_candidates 0 _gles_first)
         get_filename_component(_gles_dir "${_gles_first}" DIRECTORY)
+    else()
+        set(_gles_dir "")
+    endif()
+
+    if(NOT _gles_dir)
+        message(FATAL_ERROR "Could not find libGLESv2.so in ${_ndk_sysroot}/usr/lib/${CMAKE_ANDROID_ARCH_ABI}")
     endif()
     message(STATUS "Linking GLESv2/EGL from ${_gles_dir}")
     target_link_libraries(${RUNTIME_TARGET} PRIVATE
