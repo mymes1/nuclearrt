@@ -172,9 +172,11 @@ jobs:
         if: failure() && steps.build.outcome == 'failure'
         continue-on-error: true
         run: |
-          tail_line=$(sed -n '1p' build-android/CMakeFiles/main.dir/link.txt 2>/dev/null | rev | cut -c1-600 | rev)
-          echo "::error title=link.txt tail::${tail_line:-(link.txt missing)}"
-          ls build-android/CMakeFiles/main.dir/link.txt 2>&1 | head -2
+          grep -o "Linking GLESv2/EGL from .*" configure.log 2>/dev/null | head -1 || true
+          gr=$(grep -o "Linking GLESv2/EGL from .*" configure.log 2>/dev/null | head -1)
+          echo "::error title=GLES dir::${gr:-NOT FOUND IN configure.log}"
+          toks=$(grep -m1 -- "-o bin/libmain.so" build.log 2>/dev/null | tr ' ' '\n' | grep -E "\.so$|^-l|^-Wl" | tr '\n' ' ')
+          echo "::error title=link libs::${toks:-none}"
 
       - name: Verify libmain.so was produced
         run: |
