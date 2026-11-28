@@ -2,6 +2,9 @@
 if(WIN32)
     add_compile_definitions(PLATFORM_WINDOWS)
     set(PLATFORM_WINDOWS ON)
+elseif(ANDROID)
+    add_compile_definitions(PLATFORM_ANDROID)
+    set(PLATFORM_ANDROID ON)
 elseif(APPLE AND NOT EMSCRIPTEN AND NOT IOS)
     add_compile_definitions(PLATFORM_MACOS)
     set(PLATFORM_MACOS ON)
@@ -31,3 +34,7 @@ endif()
 if (PLATFORM_IOS)
     set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
 endif()
+
+# Android is the opposite: SDL3 becomes libSDL3.so (loaded from Java) and the
+# runtime becomes libmain.so, so BUILD_SHARED_LIBS is turned on in
+# cmake/backend_sdl3_setup.cmake instead of here.

@@ -25,6 +25,7 @@ public:
 
 	bool IsGamepadConnected(int index) override;
 	uint8_t GetGamepadButtonState(int index) override;
+	bool HasVirtualGamepad() const override;
 
 	int FusionToSDLKey(short key);
 

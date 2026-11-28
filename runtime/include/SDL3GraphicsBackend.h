@@ -11,7 +11,15 @@
 #include <SDL3/SDL.h>
 #include <SDL3_ttf/SDL_ttf.h>
 
-#if defined(PLATFORM_IOS)
+#if defined(PLATFORM_ANDROID)
+// The NDK ships GLES3 headers inside the platform sysroot and NDK r21+ declares
+// the GL functions directly, so no function loader (GLEW) is required.
+#ifndef GL_GLEXT_PROTOTYPES
+#define GL_GLEXT_PROTOTYPES
+#endif
+#include <GLES3/gl3.h>
+#include <GLES3/gl3ext.h>
+#elif defined(PLATFORM_IOS)
 #include <OpenGLES/ES3/gl.h>
 #elif defined(PLATFORM_MACOS)
 #include <OpenGL/gl3.h>
@@ -91,6 +99,14 @@ private:
 	GLuint drawableFramebuffer = 0;
 	GLuint drawableRenderbuffer = 0;
 #endif
+#if defined(PLATFORM_ANDROID)
+	// On Android the GL surface is an EGL window surface owned by SDL; the
+	// runtime renders into its own FBO and blits it to the default framebuffer,
+	// whose pixel size can differ from the logical window size.
+	bool usingGLES = true;
+	int physicalWidthScale = 1;
+	int physicalHeightScale = 1;
+#endif
 
 	static const int STANDARD_EFFECT_COUNT = 13;
 	EffectShader defaultShader;
@@ -146,6 +162,10 @@ private:
 	
 	float GetPixelScale() const;
 	void GetNativeRenderTargetSize(int &width, int &height);
+
+#if defined(PLATFORM_ANDROID)
+	void DrawTouchControls(int surfaceWidth, int surfaceHeight);
+#endif
 	
 	void RenderQuad(float x, float y, float w, float h, float angle = 0.0f, float pivotX = 0.0f, float pivotY = 0.0f, float u0 = 0.0f, float v0 = 0.0f, float u1 = 1.0f, float v1 = 1.0f);
 	void SetOrthoProjection(GLuint program, GLint mvpLoc, float width, float height);

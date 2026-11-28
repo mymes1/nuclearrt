@@ -8,6 +8,8 @@
 #include "Frame.h"
 #include "FontBank.h"
 #include "ImageBank.h"
+#include "Shape.h"
+#include "TouchController.h"
 #include <math.h>
 #include <SDL3/SDL.h>
 #include <SDL3_image/SDL_image.h>
@@ -34,7 +36,9 @@ void SDL3GraphicsBackend::Initialize() {
 		return;
 	}
 
-#if defined(PLATFORM_IOS)
+#if defined(PLATFORM_IOS) || defined(PLATFORM_ANDROID)
+	// iOS and Android only expose OpenGL ES. GLES 3.0 is the minimum the
+	// renderer needs (VAOs, >128bit swizzles, instanced drawing).
 	SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
 	SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
 	SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
@@ -50,7 +54,10 @@ void SDL3GraphicsBackend::Initialize() {
 	SDL_WindowFlags flags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIDDEN | SDL_WINDOW_OPENGL;
 	int windowWidth = gameWidth;
 	int windowHeight = gameHeight;
-#if defined(PLATFORM_IOS)
+#if defined(PLATFORM_IOS) || defined(PLATFORM_ANDROID)
+	// Mobile platforms always run full screen: SDL owns the surface, so the
+	// window is created at the display resolution instead of the game's
+	// designed resolution (the renderer scales the game to fit).
 	SDL_DisplayID display = SDL_GetPrimaryDisplay();
 	SDL_Rect displayBounds;
 	if (SDL_GetDisplayBounds(display, &displayBounds))
@@ -93,7 +100,7 @@ void SDL3GraphicsBackend::Initialize() {
 	if (Application::Instance().GetAppData()->GetFullscreenOnStart())
 		backend->GetPlatform()->SetFullscreen(true);
 
-#if !defined(PLATFORM_MACOS) && !defined(PLATFORM_WEB) && !defined(PLATFORM_IOS)
+#if !defined(PLATFORM_MACOS) && !defined(PLATFORM_WEB) && !defined(PLATFORM_IOS) && !defined(PLATFORM_ANDROID)
 	GLenum glewErr = glewInit();
 	if (glewErr != GLEW_OK)
 	{
@@ -101,6 +108,12 @@ void SDL3GraphicsBackend::Initialize() {
 		backend->GetPlatform()->Log("GLEW Init Error: " + errorStr);
 		return;
 	}
+#endif
+
+#if defined(PLATFORM_ANDROID)
+	backend->GetPlatform()->Log("GL_VERSION: " + std::string(reinterpret_cast<const char*>(glGetString(GL_VERSION))));
+	backend->GetPlatform()->Log("GL_RENDERER: " + std::string(reinterpret_cast<const char*>(glGetString(GL_RENDERER))));
+	TouchController::Instance().Initialize(window);
 #endif
 
 	glEnable(GL_BLEND);
@@ -245,6 +258,10 @@ void SDL3GraphicsBackend::Deinitialize()
 	DEBUG_UI.Shutdown();
 #endif
 
+#if defined(PLATFORM_ANDROID)
+	TouchController::Instance().Deinitialize();
+#endif
+
 	// cleanup textures
 	for (auto& pair : textures) {
 		if (pair.second.textureId != 0) {
@@ -370,6 +387,7 @@ void SDL3GraphicsBackend::BindDefaultFramebuffer()
 #if defined(PLATFORM_IOS)
 	glBindFramebuffer(GL_FRAMEBUFFER, drawableFramebuffer != 0 ? drawableFramebuffer : 0);
 #else
+	// On Android (and desktop) framebuffer 0 is the surface SDL/EGL presented.
 	glBindFramebuffer(GL_FRAMEBUFFER, 0);
 #endif
 }
@@ -565,7 +583,28 @@ GLuint SDL3GraphicsBackend::CaptureObjectBackground(int x, int y, int width, int
 
 float SDL3GraphicsBackend::GetPixelScale() const
 {
-#if defined(PLATFORM_IOS)
+#if defined(PLATFORM_ANDROID)
+	// SDL reports the window size in surface pixels on Android, but the game is
+	// scaled against the logical window size, so the render target is the
+	// intersection of both.
+	if (window == nullptr)
+	{
+		return 1.0f;
+	}
+
+	int windowWidth = 0;
+	int windowHeight = 0;
+	int pixelWidth = 0;
+	int pixelHeight = 0;
+	SDL_GetWindowSize(window, &windowWidth, &windowHeight);
+	SDL_GetWindowSizeInPixels(window, &pixelWidth, &pixelHeight);
+	if (windowWidth <= 0 || windowHeight <= 0)
+	{
+		return 1.0f;
+	}
+
+	return static_cast<float>(pixelWidth) / static_cast<float>(windowWidth);
+#elif defined(PLATFORM_IOS)
 	if (window == nullptr)
 	{
 		return 1.0f;
@@ -590,7 +629,7 @@ float SDL3GraphicsBackend::GetPixelScale() const
 
 void SDL3GraphicsBackend::GetNativeRenderTargetSize(int &width, int &height)
 {
-#if defined(PLATFORM_IOS)
+#if defined(PLATFORM_IOS) || defined(PLATFORM_ANDROID)
 	SDL_FRect rect = CalculateRenderTargetRect();
 	float pixelScale = GetPixelScale();
 	width = std::max(1, static_cast<int>(std::lround(rect.w * pixelScale)));
@@ -645,7 +684,7 @@ void SDL3GraphicsBackend::EndDrawing()
 
 	int windowWidth, windowHeight;
 	SDL_FRect rect = CalculateRenderTargetRect();
-#if defined(PLATFORM_IOS)
+#if defined(PLATFORM_IOS) || defined(PLATFORM_ANDROID)
 	SDL_GetWindowSizeInPixels(window, &windowWidth, &windowHeight);
 	float pixelScale = GetPixelScale();
 	rect.x *= pixelScale;
@@ -692,6 +731,10 @@ void SDL3GraphicsBackend::EndDrawing()
 	glDrawArrays(GL_TRIANGLES, 0, 6);
 	glBindVertexArray(0);
 
+#if defined(PLATFORM_ANDROID)
+	DrawTouchControls(windowWidth, windowHeight);
+#endif
+
 #ifdef _DEBUG
 	DEBUG_UI.EndFrame();
 #endif
@@ -711,6 +754,51 @@ void SDL3GraphicsBackend::EndDrawing()
 		SDL_ShowWindow(window);
 	}
 }
+
+#if defined(PLATFORM_ANDROID)
+void SDL3GraphicsBackend::DrawTouchControls(int surfaceWidth, int surfaceHeight)
+{
+	TouchController& touch = TouchController::Instance();
+	if (!touch.IsEnabled() || colorShaderProgram == 0 || surfaceWidth <= 0 || surfaceHeight <= 0)
+	{
+		return;
+	}
+
+	const std::vector<TouchControlCircle> controls = touch.GetControls(surfaceWidth, surfaceHeight);
+	if (controls.empty())
+	{
+		return;
+	}
+
+	// The overlay is drawn straight to the default framebuffer in surface
+	// pixels, so the projection maps pixels 1:1 to the surface.
+	glDisable(GL_DEPTH_TEST);
+	glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+	glUseProgram(colorShaderProgram);
+	currentInkEffect = -1;
+	SetOrthoProjection(colorShaderProgram, colorShaderMVPLoc, static_cast<float>(surfaceWidth), static_cast<float>(surfaceHeight));
+	glUniform1i(colorShaderCircleClipLoc, 1);
+
+	for (const TouchControlCircle& control : controls)
+	{
+		const float alpha = control.pressed ? 0.8f : 0.4f;
+		if (control.pressed)
+		{
+			glUniform4f(colorShaderColorLoc, 1.0f, 1.0f, 1.0f, alpha);
+		}
+		else
+		{
+			glUniform4f(colorShaderColorLoc, 0.85f, 0.87f, 0.92f, alpha);
+		}
+
+		const float diameter = control.radius * 2.0f;
+		RenderQuad(control.centerX - control.radius, control.centerY - control.radius, diameter, diameter);
+	}
+
+	glUniform1i(colorShaderCircleClipLoc, 0);
+	RestoreDrawFramebuffer();
+}
+#endif
 
 void SDL3GraphicsBackend::Clear(int color)
 {
@@ -1247,6 +1335,9 @@ void SDL3GraphicsBackend::LoadTexture(int id)
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
 
+	// images don't always have a width that is a multiple of 4 pixels, which
+	// GLES (and core GL) reject unless the unpack alignment is 1
+	glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
 	glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, pixels.data());
 
 	texture.width = width;
@@ -1576,6 +1667,7 @@ void SDL3GraphicsBackend::DrawBitmap(Bitmap &bitmap, int x, int y)
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+	glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
 	glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, bitmap.GetWidth(), bitmap.GetHeight(), 0, GL_RGBA, GL_UNSIGNED_BYTE, bitmap.GetData());
 
 	UseEffectShader(0);
@@ -1907,6 +1999,7 @@ void SDL3GraphicsBackend::DrawText(FontInfo *fontInfo, int x, int y, int width, 
 		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
 		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
 
+		glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
 		glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, rgbaSurface->w, rgbaSurface->h, 0, GL_RGBA, GL_UNSIGNED_BYTE, rgbaSurface->pixels);
 
 		texture.width = rgbaSurface->w;
