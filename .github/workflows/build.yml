@@ -60,10 +60,10 @@ jobs:
       # SDL3, SDL3_ttf and GLEW are fetched by the build itself, so the network is
       # the only other requirement.
       - name: Configure
-        run: cmake -S runtime -B build -G Ninja -DCMAKE_BUILD_TYPE=Release 2>&1 | tee configure.log
+        run: cmake -S runtime -B build -G Ninja -DCMAKE_BUILD_TYPE=Release 2>&1 | tee configure.log; exit ${PIPESTATUS[0]}; exit ${PIPESTATUS[0]}
 
       - name: Build
-        run: cmake --build build --parallel 2>&1 | tee build.log
+        run: cmake --build build --parallel 2>&1 | tee build.log; exit ${PIPESTATUS[0]}
 
       - name: Verify the binary was produced
         run: |
@@ -75,13 +75,16 @@ jobs:
       - name: Report errors
         if: failure()
         run: |
-          {
-            echo "### Configure errors"
-            grep -iE "error|CMake Error" configure.log 2>/dev/null | head -60 || true
-            echo "### Compile errors"
-            grep -iE "error:|undefined reference" build.log 2>/dev/null | head -60 || true
-          } >> "$GITHUB_STEP_SUMMARY"
-          tail -40 configure.log build.log 2>/dev/null >> "$GITHUB_STEP_SUMMARY" || true
+          set +e
+          for f in configure.log build.log; do
+            [ -f "$f" ] || continue
+            # Annotations are the one output that can be read back through the
+            # API, so emit the interesting lines as ::error:: records.
+            grep -iE "error|undefined reference|fatal" "$f" | head -40 | while IFS= read -r line; do
+              echo "::error title=$f::$line"
+            done
+            echo "::error title=$f (tail)::$(tail -6 "$f" | tr '\n' ' ')"
+          done
 
   # Compiling SDL once is slow; the runtime cross-compiled to Android is the
   # target this whole branch is about, so it gets its own job.
@@ -118,10 +121,10 @@ jobs:
             -DANDROID_ABI=arm64-v8a \
             -DANDROID_PLATFORM=android-21 \
             -DANDROID_STL=c++_static \
-            -DCMAKE_BUILD_TYPE=Release 2>&1 | tee configure.log
+            -DCMAKE_BUILD_TYPE=Release 2>&1 | tee configure.log; exit ${PIPESTATUS[0]}
 
       - name: Build
-        run: cmake --build build-android --parallel 2>&1 | tee build.log
+        run: cmake --build build-android --parallel 2>&1 | tee build.log; exit ${PIPESTATUS[0]}
 
       # A successful build here only means something if the shared library the
       # SDL activity loads was actually produced, so check it exists.
@@ -136,10 +139,13 @@ jobs:
       - name: Report errors
         if: failure()
         run: |
-          {
-            echo "### Configure errors"
-            grep -iE "error|CMake Error" configure.log 2>/dev/null | head -60 || true
-            echo "### Compile errors"
-            grep -iE "error:|undefined reference" build.log 2>/dev/null | head -60 || true
-          } >> "$GITHUB_STEP_SUMMARY"
-          tail -40 configure.log build.log 2>/dev/null >> "$GITHUB_STEP_SUMMARY" || true
+          set +e
+          for f in configure.log build.log; do
+            [ -f "$f" ] || continue
+            # Annotations are the one output that can be read back through the
+            # API, so emit the interesting lines as ::error:: records.
+            grep -iE "error|undefined reference|fatal" "$f" | head -40 | while IFS= read -r line; do
+              echo "::error title=$f::$line"
+            done
+            echo "::error title=$f (tail)::$(tail -6 "$f" | tr '\n' ' ')"
+          done
