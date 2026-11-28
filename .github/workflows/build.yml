@@ -172,11 +172,9 @@ jobs:
         if: failure() && steps.build.outcome == 'failure'
         continue-on-error: true
         run: |
-          gl=$(grep -i "OPENGLES_FRAMEWORK" build-android/CMakeCache.txt | tr '\n' ' ')
-          egl=$(grep -i "EGL_FRAMEWORK" build-android/CMakeCache.txt | tr '\n' ' ')
-          libs=$(sed -n '1p' build-android/CMakeFiles/main.dir/link.txt 2>/dev/null | tr ' ' '\n' | grep -E "^-l|^/.*\.so|^/.*\.a" | tr '\n' ' ')
-          echo "::error title=GLES cache::$gl $egl"
-          echo "::error title=linked libs::$libs"
+          tail_line=$(sed -n '1p' build-android/CMakeFiles/main.dir/link.txt 2>/dev/null | rev | cut -c1-600 | rev)
+          echo "::error title=link.txt tail::${tail_line:-(link.txt missing)}"
+          ls build-android/CMakeFiles/main.dir/link.txt 2>&1 | head -2
 
       - name: Verify libmain.so was produced
         run: |
