@@ -57,8 +57,10 @@ if(PLATFORM_ANDROID)
         set(_ndk_sysroot "${CMAKE_ANDROID_NDK}/toolchains/llvm/prebuilt/linux-x86_64/sysroot")
     endif()
 
+    # The sysroot directories are named by target triple (aarch64-linux-android),
+    # not by ABI name (arm64-v8a), so glob for the triple rather than guessing.
     file(GLOB _gles_candidates
-        "${_ndk_sysroot}/usr/lib/${CMAKE_ANDROID_ARCH_ABI}/*/libGLESv2.so")
+        "${_ndk_sysroot}/usr/lib/*-linux-android*/[0-9]*/libGLESv2.so")
     list(SORT _gles_candidates)
     if(_gles_candidates)
         list(GET _gles_candidates 0 _gles_first)
@@ -68,7 +70,7 @@ if(PLATFORM_ANDROID)
     endif()
 
     if(NOT _gles_dir)
-        message(FATAL_ERROR "Could not find libGLESv2.so in ${_ndk_sysroot}/usr/lib/${CMAKE_ANDROID_ARCH_ABI}")
+        message(FATAL_ERROR "Could not find libGLESv2.so under ${_ndk_sysroot}/usr/lib")
     endif()
     message(STATUS "Linking GLESv2/EGL from ${_gles_dir}")
     target_link_libraries(${RUNTIME_TARGET} PRIVATE
