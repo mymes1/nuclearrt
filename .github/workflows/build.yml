@@ -93,6 +93,12 @@ jobs:
             done
             # The lines after the first error carry the detail, e.g. the missing
             # dependency SDL names.
+            # For a link failure the interesting part of the command is the tail:
+            # the libraries actually being linked.
+            lk=$(grep -m1 -oE "\-o bin/libmain\.so.*" "$f" | tail -c 700)
+            if [ -n "$lk" ]; then
+              echo "::error title=$f (link libs)::$lk"
+            fi
             ln=$(grep -n -m1 -iE "CMake Error" "$f" | cut -d: -f1)
             if [ -n "$ln" ]; then
               ctx=$(sed -n "${ln},$((ln+14))p" "$f" | tr '\n' ' ' | cut -c1-900)
@@ -183,6 +189,12 @@ jobs:
             done
             # The lines after the first error carry the detail, e.g. the missing
             # dependency SDL names.
+            # For a link failure the interesting part of the command is the tail:
+            # the libraries actually being linked.
+            lk=$(grep -m1 -oE "\-o bin/libmain\.so.*" "$f" | tail -c 700)
+            if [ -n "$lk" ]; then
+              echo "::error title=$f (link libs)::$lk"
+            fi
             ln=$(grep -n -m1 -iE "CMake Error" "$f" | cut -d: -f1)
             if [ -n "$ln" ]; then
               ctx=$(sed -n "${ln},$((ln+14))p" "$f" | tr '\n' ' ' | cut -c1-900)
