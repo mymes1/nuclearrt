@@ -49,6 +49,42 @@ public class ObjectInfoExporter : BaseExporter
 		File.Delete(objectFactoryIncludePath);
 	}
 
+	// Every extension identifier the exporter could not resolve, mapped to the
+	// object names that used it. Written out at the end of the export so that new
+	// extension support can be added against the exact identifiers in a game
+	// instead of guessing them.
+	private static readonly Dictionary<string, HashSet<string>> UnresolvedExtensions = new();
+
+	private static void RecordUnresolvedExtension(string identifier, string objectName)
+	{
+		if (!UnresolvedExtensions.TryGetValue(identifier, out HashSet<string>? names))
+		{
+			names = new HashSet<string>();
+			UnresolvedExtensions[identifier] = names;
+		}
+
+		names.Add(objectName);
+	}
+
+	public static void WriteUnresolvedExtensionReport(string outputDirectory)
+	{
+		if (UnresolvedExtensions.Count == 0)
+			return;
+
+		StringBuilder report = new();
+		report.AppendLine("# Extensions used by this game that NuclearRT does not support yet");
+		report.AppendLine("# Format: <identifier>  <escaped identifier>  <object names>");
+		report.AppendLine();
+
+		foreach (var entry in UnresolvedExtensions.OrderBy(e => e.Key))
+		{
+			string escaped = entry.Key.ToCharArray().Select(c => $"\\u{((int)c):X4}").Aggregate((a, b) => a + b);
+			report.AppendLine($"{entry.Key}\t{escaped}\t{string.Join(", ", entry.Value.OrderBy(n => n))}");
+		}
+
+		FileUtils.SaveFile(Path.Combine(outputDirectory, "unresolved_extensions.txt"), report.ToString());
+	}
+
 	private string BuildObjectInfoCase(ObjectInfo objectInfo)
 	{
 		var result = new StringBuilder();
@@ -77,7 +113,7 @@ public class ObjectInfoExporter : BaseExporter
 			objectTypeClass = "Extension";
 			if (objectInfo.properties is ObjectCommon common)
 			{
-				ExtensionExporter extensionExporter = ExtensionExporterRegistry.GetExporter(common.Identifier);
+				ExtensionExporter extensionExporter = ExtensionExporterRegistry.GetExporterForObject(objectInfo, objectInfo.handle)!;
 				if (extensionExporter != null)
 				{
 					objectTypeClass = extensionExporter.CppClassName;
@@ -91,7 +127,13 @@ public class ObjectInfoExporter : BaseExporter
 					}
 				}
 				else {
-					result.AppendLine($"// Identifier {common.Identifier} ({common.Identifier.ToCharArray().Select(c => $"\\u{((int)c):X4}").Aggregate((a, b) => a + b)})");
+					string escapedIdentifier = common.Identifier.ToCharArray().Select(c => $"\\u{((int)c):X4}").Aggregate((a, b) => a + b);
+					result.AppendLine($"// Identifier {common.Identifier} ({escapedIdentifier})");
+
+					// Unresolved extensions would silently produce a bare Extension
+					// object, so name them in the log where they are easy to collect.
+					Logger.Log($"No exporter for extension \"{common.Identifier}\" (object \"{objectInfo.name}\"), identifier {escapedIdentifier}");
+					RecordUnresolvedExtension(common.Identifier, objectInfo.name);
 				}
 			}
 		}

@@ -77,6 +77,24 @@ public class IniPlusPlusExporter : ExtensionExporter
 			case 5:
 				result.AppendLine($"{ifStatement} {GetExtensionInstance(eventBase.ObjectInfo, eventBase.ObjectType)}->GroupItemExists({ExpressionConverter.ConvertExpression((ExpressionParameter)eventBase.Items[0].Loader, eventBase)}, {ExpressionConverter.ConvertExpression((ExpressionParameter)eventBase.Items[1].Loader, eventBase)})) goto {nextLabel};");
 				break;
+			case 6: // Current group is empty
+				result.AppendLine($"{ifStatement} {GetExtensionInstance(eventBase.ObjectInfo, eventBase.ObjectType)}->CurrentGroupEmpty()) goto {nextLabel};");
+				break;
+			case 7: // Group is empty
+				result.AppendLine($"{ifStatement} {GetExtensionInstance(eventBase.ObjectInfo, eventBase.ObjectType)}->GroupEmpty({E(eventBase, 0)})) goto {nextLabel};");
+				break;
+			case 8: // Current group item is empty
+				result.AppendLine($"{ifStatement} {GetExtensionInstance(eventBase.ObjectInfo, eventBase.ObjectType)}->IsCurrentGroupItemEmpty({E(eventBase, 0)})) goto {nextLabel};");
+				break;
+			case 9: // Group item is empty
+				result.AppendLine($"{ifStatement} {GetExtensionInstance(eventBase.ObjectInfo, eventBase.ObjectType)}->IsGroupItemEmpty({E(eventBase, 0)}, {E(eventBase, 1)})) goto {nextLabel};");
+				break;
+			case 10: // Current group item compares to a value
+				result.AppendLine($"{ifStatement} {GetExtensionInstance(eventBase.ObjectInfo, eventBase.ObjectType)}->CurrentGroupCompareItemValue({E(eventBase, 0)}, {E(eventBase, 1)}, {E(eventBase, 2)})) goto {nextLabel};");
+				break;
+			case 11: // Group item compares to a value
+				result.AppendLine($"{ifStatement} {GetExtensionInstance(eventBase.ObjectInfo, eventBase.ObjectType)}->GroupCompareItemValue({E(eventBase, 0)}, {E(eventBase, 1)}, {E(eventBase, 2)}, {E(eventBase, 3)})) goto {nextLabel};");
+				break;
 			// case 18:
 			//     return HasUndo();
 			// case 19:
@@ -105,81 +123,77 @@ public class IniPlusPlusExporter : ExtensionExporter
 			case 2:
 				result.AppendLine($"{GetExtensionInstance(eventBase.ObjectInfo, eventBase.ObjectType)}->SetCurrentGroupItemString({ExpressionConverter.ConvertExpression((ExpressionParameter)eventBase.Items[0].Loader, eventBase)}, {ExpressionConverter.ConvertExpression((ExpressionParameter)eventBase.Items[1].Loader, eventBase)});");
 				break;
-			// case 3:
-			// 	SetCurrentGroupItemStringHashed(act);
-			// 	break;
-			// case 4:
-			// 	SaveObjectInCurrentGroup(act);
-			// 	break;
-			// case 5:
-			// 	LoadObjectInCurrentGroup(act);
-			// 	break;
-			// case 6:
-			// 	SavePositionInCurrentGroup(act);
-			// 	break;
-			// case 7:
-			// 	SaveGlobalValsInCurrentGroup();
-			// 	break;
-			// case 8:
-			// 	LoadGlobalValsInCurrentGroup();
-			// 	break;
+			// case 3 used to write a hashed string; the hash lives in the runtime so the
+			// action simply writes the (already hashed) value.
+			case 3:
+				result.AppendLine($"{GetExtensionInstance(eventBase.ObjectInfo, eventBase.ObjectType)}->SetCurrentGroupItemString({E(eventBase, 0)}, {E(eventBase, 1)});");
+				break;
+			case 4: // Save object position in the current group
+				result.AppendLine($"{GetExtensionInstance(eventBase.ObjectInfo, eventBase.ObjectType)}->SaveObjectInCurrentGroup((ObjectInstance*)*({GetSelector(eventBase.ObjectInfo, eventBase.ObjectType)}.begin()));");
+				break;
+			case 5: // Load object position from the current group
+				result.AppendLine($"{GetExtensionInstance(eventBase.ObjectInfo, eventBase.ObjectType)}->LoadObjectInCurrentGroup((ObjectInstance*)*({GetSelector(eventBase.ObjectInfo, eventBase.ObjectType)}.begin()));");
+				break;
+			case 6: // Save position in the current group
+				result.AppendLine($"{GetExtensionInstance(eventBase.ObjectInfo, eventBase.ObjectType)}->SavePositionInCurrentGroup((ObjectInstance*)*({GetSelector(eventBase.ObjectInfo, eventBase.ObjectType)}.begin()));");
+				break;
+			case 7: // Save global values in the current group
+				result.AppendLine($"{GetExtensionInstance(eventBase.ObjectInfo, eventBase.ObjectType)}->SaveGlobalValues();");
+				break;
+			case 8: // Load global values from the current group
+				result.AppendLine($"{GetExtensionInstance(eventBase.ObjectInfo, eventBase.ObjectType)}->LoadGlobalValues();");
+				break;
 			case 9:
 				result.AppendLine($"{GetExtensionInstance(eventBase.ObjectInfo, eventBase.ObjectType)}->DeleteCurrentGroup();");
 				break;
 			case 10:
 				result.AppendLine($"{GetExtensionInstance(eventBase.ObjectInfo, eventBase.ObjectType)}->DeleteCurrentGroupItem({ExpressionConverter.ConvertExpression((ExpressionParameter)eventBase.Items[0].Loader, eventBase)});");
 				break;
-			// case 11:
-			// 	RenameCurrentGroup(act);
-			// 	break;
-			// case 12:
-			// 	RenameCurrentGroupItem(act);
-			// 	break;
-			// case 13:
-			// 	MoveItemFromCurrentGroup(act);
-			// 	break;
+			case 11: // Rename the current group
+				result.AppendLine($"{GetExtensionInstance(eventBase.ObjectInfo, eventBase.ObjectType)}->RenameCurrentGroup({E(eventBase, 0)});");
+				break;
+			case 12: // Rename the current group item
+				result.AppendLine($"{GetExtensionInstance(eventBase.ObjectInfo, eventBase.ObjectType)}->RenameCurrentGroupItemTo({E(eventBase, 0)});");
+				break;
+			case 13: // Move an item from the current group
+				result.AppendLine($"{GetExtensionInstance(eventBase.ObjectInfo, eventBase.ObjectType)}->MoveItemToGroup({E(eventBase, 0)}, {E(eventBase, 1)}, {GetExtensionInstance(eventBase.ObjectInfo, eventBase.ObjectType)}->GetCurrentGroup());");
+				break;
 			case 14:
 			 	result.AppendLine($"{GetExtensionInstance(eventBase.ObjectInfo, eventBase.ObjectType)}->SetItemValue({ExpressionConverter.ConvertExpression((ExpressionParameter)eventBase.Items[0].Loader, eventBase)}, {ExpressionConverter.ConvertExpression((ExpressionParameter)eventBase.Items[1].Loader, eventBase)}, {ExpressionConverter.ConvertExpression((ExpressionParameter)eventBase.Items[2].Loader, eventBase)}, {ExpressionConverter.ConvertExpression((ExpressionParameter)eventBase.Items[3].Loader, eventBase)});");
 			 	break;
 			case 15:
 				result.AppendLine($"{GetExtensionInstance(eventBase.ObjectInfo, eventBase.ObjectType)}->SetItemString({ExpressionConverter.ConvertExpression((ExpressionParameter)eventBase.Items[0].Loader, eventBase)}, {ExpressionConverter.ConvertExpression((ExpressionParameter)eventBase.Items[1].Loader, eventBase)}, {ExpressionConverter.ConvertExpression((ExpressionParameter)eventBase.Items[2].Loader, eventBase)});");
 			 	break;
-			// case 16:
-			// 	SetItemStringHashed(act);
-			// 	break;
-			// case 17:
-			// 	SaveObject(act);
-			// 	break;
-			// case 18:
-			// 	LoadObject(act);
-			// 	break;
-			// case 19:
-			// 	SavePosition(act);
-			// 	break;
-			// case 20:
-			// 	SaveGlobalVals(act);
-			// 	break;
-			// case 21:
-			// 	LoadGlobalVals(act);
-			// 	break;
-			// case 22:
-			// 	RenameGroup(act);
-			// 	break;
-			// case 23:
-			// 	RenameGroupItem(act);
-			// 	break;
-			// case 24:
-			// 	MoveItem(act);
-			// 	break;
-			// case 25:
-			// 	MoveItemFromGroup(act);
-			// 	break;
-			// case 26:
-			// 	CopyGroup(act);
-			// 	break;
-			// case 27:
-			// 	CopyItem(act);
-			// 	break;
+			case 16: // Write a string in a group item
+				result.AppendLine($"{GetExtensionInstance(eventBase.ObjectInfo, eventBase.ObjectType)}->SetItemString({E(eventBase, 0)}, {E(eventBase, 1)}, {E(eventBase, 2)});");
+				break;
+			case 17: // Save object in a group
+				result.AppendLine($"{GetExtensionInstance(eventBase.ObjectInfo, eventBase.ObjectType)}->SaveObjectInGroup({E(eventBase, 0)}, (ObjectInstance*)*({GetSelector(eventBase.ObjectInfo, eventBase.ObjectType)}.begin()));");
+				break;
+			case 18: // Load object from a group
+				result.AppendLine($"{GetExtensionInstance(eventBase.ObjectInfo, eventBase.ObjectType)}->LoadObjectFromGroup({E(eventBase, 0)}, (ObjectInstance*)*({GetSelector(eventBase.ObjectInfo, eventBase.ObjectType)}.begin()));");
+				break;
+			case 19: // Save position in a group
+				result.AppendLine($"{GetExtensionInstance(eventBase.ObjectInfo, eventBase.ObjectType)}->SavePositionInGroup({E(eventBase, 0)}, (ObjectInstance*)*({GetSelector(eventBase.ObjectInfo, eventBase.ObjectType)}.begin()));");
+				break;
+			case 22: // Rename a group
+				result.AppendLine($"{GetExtensionInstance(eventBase.ObjectInfo, eventBase.ObjectType)}->RenameGroup({E(eventBase, 0)}, {E(eventBase, 1)});");
+				break;
+			case 23: // Rename a group item
+				result.AppendLine($"{GetExtensionInstance(eventBase.ObjectInfo, eventBase.ObjectType)}->RenameGroupItem({E(eventBase, 0)}, {E(eventBase, 1)}, {E(eventBase, 2)});");
+				break;
+			case 24: // Move an item inside its group
+				result.AppendLine($"{GetExtensionInstance(eventBase.ObjectInfo, eventBase.ObjectType)}->MoveGroupItem({E(eventBase, 0)}, {E(eventBase, 1)}, {E(eventBase, 2)});");
+				break;
+			case 25: // Move an item to another group
+				result.AppendLine($"{GetExtensionInstance(eventBase.ObjectInfo, eventBase.ObjectType)}->MoveItemToGroup({E(eventBase, 0)}, {E(eventBase, 1)}, {E(eventBase, 2)});");
+				break;
+			case 26: // Copy a group
+				result.AppendLine($"{GetExtensionInstance(eventBase.ObjectInfo, eventBase.ObjectType)}->CopyGroup({E(eventBase, 0)}, {E(eventBase, 1)});");
+				break;
+			case 27: // Copy an item
+				result.AppendLine($"{GetExtensionInstance(eventBase.ObjectInfo, eventBase.ObjectType)}->CopyGroupItem({E(eventBase, 0)}, {E(eventBase, 1)}, {E(eventBase, 2)});");
+				break;
 			case 28:
 				result.AppendLine($"{GetExtensionInstance(eventBase.ObjectInfo, eventBase.ObjectType)}->DeleteGroup({ExpressionConverter.ConvertExpression((ExpressionParameter)eventBase.Items[0].Loader, eventBase)});");
 				break;
@@ -212,6 +226,12 @@ public class IniPlusPlusExporter : ExtensionExporter
 		return result.ToString();
 	}
 
+	/// <summary>Shorthand for "convert the expression at this item index".</summary>
+	static string E(EventBase eventBase, int index)
+	{
+		return ExpressionConverter.ConvertExpression((ExpressionParameter)eventBase.Items[index].Loader, eventBase);
+	}
+
 	public override string ExportExpression(Expression expression, EventBase eventBase = null)
 	{
 		string result;
@@ -224,64 +244,73 @@ public class IniPlusPlusExporter : ExtensionExporter
 			case 1:
 				result = $"{GetExtensionInstance(expression.ObjectInfo, expression.ObjectType)}->GetCurrentGroupItemString(";
 				break;
-			// case 2:
-			// 	return Exp_GetCurrentGroupPositionX_Execute();
-			// case 3:
-			// 	return Exp_GetCurrentGroupPositionY_Execute();
-			// case 4:
-			// 	return Exp_GetCurrentGroupItemNameFromID_Execute();
-			// case 5:
-			// 	return Exp_GetCurrentGroupValueFromID_Execute();
-			// case 6:
-			// 	return Exp_GetCurrentGroupStringFromID_Execute();
-			// case 7:
-			// 	return Exp_GetCurrentGroupItemCount_Execute();
+			// case 2 / 3 returned the position of a group in the internal hash, which
+			// has no equivalent here.
+			case 4:
+				result = $"{GetExtensionInstance(expression.ObjectInfo, expression.ObjectType)}->GetCurrentGroupItemNameFromID(";
+				break;
+			case 5:
+				result = $"{GetExtensionInstance(expression.ObjectInfo, expression.ObjectType)}->GetCurrentGroupValueFromID(";
+				break;
+			case 6:
+				result = $"{GetExtensionInstance(expression.ObjectInfo, expression.ObjectType)}->GetCurrentGroupStringFromID(";
+				break;
+			case 7:
+				result = $"{GetExtensionInstance(expression.ObjectInfo, expression.ObjectType)}->GetCurrentGroupItemCount()";
+				break;
 			case 8:
 				result = $"{GetExtensionInstance(expression.ObjectInfo, expression.ObjectType)}->GetItemValue(";
 				break;
 			case 9:
 				result = $"{GetExtensionInstance(expression.ObjectInfo, expression.ObjectType)}->GetItemString(";
 				break;
-			// case 10:
-			// 	return Exp_GetItemPositionX_Execute();
-			// case 11:
-			// 	return Exp_GetItemPositionY_Execute();
-			// case 12:
-			// 	return Exp_GetGroupFromID_Execute();
-			// case 13:
-			// 	return Exp_GetGroupItemNameFromID_Execute();
-			// case 14:
-			// 	return Exp_GetGroupStringFromID_Execute();
-			// case 15:
-			// 	return Exp_GetGroupValueFromID_Execute();
-			// case 16:
-			// 	return Exp_GetGroupCount_Execute();
-			// case 17:
-			// 	return Exp_GetGroupItemCount_Execute();
-			// case 18:
-			// 	return Exp_GetTotalItemCount_Execute();
-			// case 25:
-			// 	return Exp_GetIniAsString_Execute();
-			// case 26:
-			// 	return Exp_GetHashedString_Execute();
-			// case 28:
-			// 	return Exp_GetEscapedString_Execute();
-			// case 29:
-			// 	return Exp_GetUnescapedString_Execute();
-			// case 34:
-			// 	return Exp_GetIniAsCSV_Execute();
-			// case 35:
-			// 	return Exp_GetItemNameFromID_Execute();
-			// case 36:
-			// 	return Exp_GetUniqueItemCount_Execute();
-			// case 37:
-			// 	return Exp_GetItemPart_Execute();
-			// case 38:
-			// 	return Exp_GetCurrentGroup_Execute();
-			// case 39:
-			// 	return Exp_GetCurrentGroupAsString_Execute();
-			// case 40:
-			// 	return Exp_GetCurrentFilePath_Execute();
+			case 12:
+				result = $"{GetExtensionInstance(expression.ObjectInfo, expression.ObjectType)}->GetGroupFromID(";
+				break;
+			case 13:
+				result = $"{GetExtensionInstance(expression.ObjectInfo, expression.ObjectType)}->GetItemNameFromID(";
+				break;
+			case 14:
+				result = $"{GetExtensionInstance(expression.ObjectInfo, expression.ObjectType)}->GetGroupStringFromID(";
+				break;
+			case 15:
+				result = $"{GetExtensionInstance(expression.ObjectInfo, expression.ObjectType)}->GetGroupValueFromID(";
+				break;
+			case 16:
+				result = $"{GetExtensionInstance(expression.ObjectInfo, expression.ObjectType)}->GetGroupCount()";
+				break;
+			case 17:
+				result = $"{GetExtensionInstance(expression.ObjectInfo, expression.ObjectType)}->GetGroupItemCount(";
+				break;
+			case 18:
+				result = $"{GetExtensionInstance(expression.ObjectInfo, expression.ObjectType)}->GetTotalItemCount()";
+				break;
+			case 25:
+				result = $"{GetExtensionInstance(expression.ObjectInfo, expression.ObjectType)}->GetIniAsStringExpr()";
+				break;
+			case 26:
+				result = $"{GetExtensionInstance(expression.ObjectInfo, expression.ObjectType)}->GetHashedString(";
+				break;
+			case 28:
+				result = $"{GetExtensionInstance(expression.ObjectInfo, expression.ObjectType)}->GetEscapedString(";
+				break;
+			case 29:
+				result = $"{GetExtensionInstance(expression.ObjectInfo, expression.ObjectType)}->GetUnescapedString(";
+				break;
+			case 34:
+				result = $"{GetExtensionInstance(expression.ObjectInfo, expression.ObjectType)}->GetIniAsCSVExpr()";
+				break;
+			// case 36 / 37: unique item count / item part need the raw INI text,
+			// which the mINI based storage does not keep.
+			case 38:
+				result = $"{GetExtensionInstance(expression.ObjectInfo, expression.ObjectType)}->GetCurrentGroup()";
+				break;
+			case 39:
+				result = $"{GetExtensionInstance(expression.ObjectInfo, expression.ObjectType)}->GetCurrentGroupAsString()";
+				break;
+			case 40:
+				result = $"{GetExtensionInstance(expression.ObjectInfo, expression.ObjectType)}->GetCurrentFilePath()";
+				break;
 			default:
 				result = $"0 /* Ini++ expression {expression.Num} not implemented */";
 				break;
