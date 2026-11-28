@@ -47,9 +47,21 @@ if(PLATFORM_ANDROID)
         target_link_libraries(${RUNTIME_TARGET} PRIVATE SDL3_ttf-static)
     endif()
 
-    # GLESv2/EGL are set by name in backend_sdl3_setup.cmake; -lGLESv2 -lEGL is
-    # what the NDK toolchain expects.
-    target_link_libraries(${RUNTIME_TARGET} PRIVATE ${OPENGLES_FRAMEWORK} ${EGL_FRAMEWORK} log android)
+    # Link the NDK's own GLESv2/EGL by absolute path. Passing them by name was
+    # not reliably resolved for this target, and the NDK stub libraries are what
+    # provide the GLES 3.0 entry points for the API level being built.
+    set(_gles_dir "${CMAKE_SYSROOT}/usr/lib/${CMAKE_ANDROID_ARCH_ABI}/${ANDROID_PLATFORM_LEVEL}")
+    if(NOT EXISTS "${_gles_dir}/libGLESv2.so")
+        file(GLOB _gles_candidates "${CMAKE_SYSROOT}/usr/lib/${CMAKE_ANDROID_ARCH_ABI}/*/libGLESv2.so")
+        list(SORT _gles_candidates)
+        list(GET _gles_candidates 0 _gles_first)
+        get_filename_component(_gles_dir "${_gles_first}" DIRECTORY)
+    endif()
+    message(STATUS "Linking GLESv2/EGL from ${_gles_dir}")
+    target_link_libraries(${RUNTIME_TARGET} PRIVATE
+        "${_gles_dir}/libGLESv2.so"
+        "${_gles_dir}/libEGL.so"
+        log android)
 
     # The NDK links shared libraries with --no-undefined, which fails on the
     # GLES 3.0 entry points (glGenVertexArrays, glBlitFramebuffer, ...) that the
