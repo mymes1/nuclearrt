@@ -220,10 +220,10 @@ void SDL3PlatformBackend::Log(std::string text) {
 	#ifdef __EMSCRIPTEN__
 	emscripten_console_log(text.c_str());
 	#elif defined(PLATFORM_ANDROID)
-	SDL_Log(text.c_str());
+	SDL_Log("%s", text.c_str());
 	__android_log_print(ANDROID_LOG_INFO, "NuclearRT", "%s", text.c_str());
 	#else
-	SDL_Log(text.c_str());
+	SDL_Log("%s", text.c_str());
 	#endif
 }
 #endif

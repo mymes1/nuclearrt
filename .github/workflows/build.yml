@@ -81,6 +81,7 @@ jobs:
       # are readable from the run itself.
       - name: Report errors
         if: failure()
+        continue-on-error: true
         run: |
           set +e
           for f in configure.log build.log; do
@@ -170,6 +171,7 @@ jobs:
 
       - name: Report errors
         if: failure()
+        continue-on-error: true
         run: |
           set +e
           for f in configure.log build.log; do
