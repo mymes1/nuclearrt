@@ -65,6 +65,11 @@ jobs:
       - name: Build
         run: cmake --build build --parallel 2>&1 | tee build.log
 
+      - name: Verify the binary was produced
+        run: |
+          test -x build/bin/nuclearrt-runtime || { echo "runtime binary missing"; ls -R build/bin || true; exit 1; }
+          file build/bin/nuclearrt-runtime
+
       # The raw log cannot always be downloaded, so surface the errors where they
       # are readable from the run itself.
       - name: Report errors
@@ -117,6 +122,16 @@ jobs:
 
       - name: Build
         run: cmake --build build-android --parallel 2>&1 | tee build.log
+
+      # A successful build here only means something if the shared library the
+      # SDL activity loads was actually produced, so check it exists.
+      - name: Verify libmain.so was produced
+        run: |
+          so=$(find build-android -name "libmain.so" | head -1)
+          test -n "$so" || { echo "libmain.so missing"; find build-android -name "*.so" | head -20; exit 1; }
+          echo "found: $so"
+          "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-nm" -D --defined-only "$so" | grep -c "SDL_main" || true
+          "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf" -h "$so" | grep -E "Machine|Type"
 
       - name: Report errors
         if: failure()
