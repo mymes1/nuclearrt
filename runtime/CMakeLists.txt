@@ -55,8 +55,12 @@ endif()
 include(cmake/debug.cmake)
 
 include_directories(${CMAKE_CURRENT_SOURCE_DIR}/include)
+# *.template.cpp / *.template.h are the exporter's stencils: they contain {{ }}
+# placeholders and are filled in per game, so they must never be compiled here.
 file(GLOB_RECURSE SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/source/*.cpp")
+list(FILTER SOURCES EXCLUDE REGEX "\\.template\\.cpp$")
 file(GLOB_RECURSE HEADERS "${CMAKE_CURRENT_SOURCE_DIR}/include/*.h")
+list(FILTER HEADERS EXCLUDE REGEX "\\.template\\.h$")
 
 # Create executable
 if(PLATFORM_MACOS OR PLATFORM_IOS)
