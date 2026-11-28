@@ -130,23 +130,12 @@ if(PLATFORM_WINDOWS OR PLATFORM_LINUX)
 endif()
 
 if(PLATFORM_ANDROID)
-    # OpenGL ES 3 is part of the NDK platform; no loader (GLEW) is needed.
-    # point find_library at the NDK's own lib directory. Searching the default
-    # paths misses GLESv2/EGL on some NDK layouts and the symbols then fail to
-    # resolve at link time.
-    find_library(OPENGLES_FRAMEWORK GLESv2
-        HINTS "${CMAKE_ANDROID_NDK}/toolchains/llvm/prebuilt/${ANDROID_HOST_TAG}/sysroot/usr/lib/${CMAKE_ANDROID_ARCH_ABI}"
-        NO_DEFAULT_PATH)
-    find_library(EGL_FRAMEWORK EGL
-        HINTS "${CMAKE_ANDROID_NDK}/toolchains/llvm/prebuilt/${ANDROID_HOST_TAG}/sysroot/usr/lib/${CMAKE_ANDROID_ARCH_ABI}"
-        NO_DEFAULT_PATH)
-    if(NOT OPENGLES_FRAMEWORK OR NOT EGL_FRAMEWORK)
-        # Fail here with a clear message rather than at link time with a wall of
-        # undefined gl* symbols.
-        message(WARNING "GLESv2/EGL not found in the NDK sysroot; linking by name")
-        set(OPENGLES_FRAMEWORK GLESv2)
-        set(EGL_FRAMEWORK EGL)
-    endif()
+    # OpenGL ES 3 and EGL ship with the NDK platform, so there is no loader to
+    # find (GLEW is desktop only). Link them by name: the toolchain resolves
+    # -lGLESv2 / -lEGL against the sysroot, whereas find_library both misses the
+    # NDK layout and caches a NOTFOUND result that then links as nothing.
+    set(OPENGLES_FRAMEWORK GLESv2)
+    set(EGL_FRAMEWORK EGL)
 elseif(PLATFORM_IOS)
     find_library(OPENGLES_FRAMEWORK OpenGLES)
 else()
