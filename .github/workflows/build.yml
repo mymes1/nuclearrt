@@ -95,7 +95,7 @@ jobs:
             # dependency SDL names.
             # For a link failure the interesting part of the command is the tail:
             # the libraries actually being linked.
-            lk=$(grep -m1 -oE "\-o bin/libmain\.so.*" "$f" | tail -c 700)
+            lk=$(grep -m1 -- "-o bin/libmain.so" "$f" | rev | cut -c1-700 | rev)
             if [ -n "$lk" ]; then
               echo "::error title=$f (link libs)::$lk"
             fi
@@ -167,6 +167,16 @@ jobs:
 
       # A successful build here only means something if the shared library the
       # SDL activity loads was actually produced, so check it exists.
+      - name: Show GLES link inputs
+        if: failure()
+        continue-on-error: true
+        run: |
+          gl=$(grep -i "OPENGLES_FRAMEWORK" build-android/CMakeCache.txt | tr '\n' ' ')
+          egl=$(grep -i "EGL_FRAMEWORK" build-android/CMakeCache.txt | tr '\n' ' ')
+          libs=$(sed -n '1p' build-android/CMakeFiles/main.dir/link.txt 2>/dev/null | tr ' ' '\n' | grep -E "^-l|^/.*\.so|^/.*\.a" | tr '\n' ' ')
+          echo "::error title=GLES cache::$gl $egl"
+          echo "::error title=linked libs::$libs"
+
       - name: Verify libmain.so was produced
         run: |
           so=$(find build-android -name "libmain.so" | head -1)
@@ -191,7 +201,7 @@ jobs:
             # dependency SDL names.
             # For a link failure the interesting part of the command is the tail:
             # the libraries actually being linked.
-            lk=$(grep -m1 -oE "\-o bin/libmain\.so.*" "$f" | tail -c 700)
+            lk=$(grep -m1 -- "-o bin/libmain.so" "$f" | rev | cut -c1-700 | rev)
             if [ -n "$lk" ]; then
               echo "::error title=$f (link libs)::$lk"
             fi
