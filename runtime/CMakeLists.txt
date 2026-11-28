@@ -6,7 +6,9 @@ set(DOMAIN_NAME "com.nuclearrt.runtime")
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-set(CMAKE_MODULE_PATH ${CMAKE_MODULE_PATH} "${CMAKE_SOURCE_DIR}/cmake")
+# CMAKE_CURRENT_SOURCE_DIR (not CMAKE_SOURCE_DIR) so the runtime can be added as a
+# subdirectory, which is how the Android Gradle project builds it.
+set(CMAKE_MODULE_PATH ${CMAKE_MODULE_PATH} "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 
 set(BACKEND_OPTIONS "SDL3" "SDL2")
 set(DEFAULT_PLATFORM_BACKEND "SDL3")
@@ -14,6 +16,11 @@ set(DEFAULT_PLATFORM_BACKEND "SDL3")
 #switch only supports SDL2
 if(NINTENDO_SWITCH)
     set(DEFAULT_PLATFORM_BACKEND "SDL2")
+endif()
+
+# Android always uses the SDL3 backend (it is the only one with a GLES3 renderer).
+if(ANDROID)
+    set(DEFAULT_PLATFORM_BACKEND "SDL3")
 endif()
 
 set(PLATFORM_BACKEND "${DEFAULT_PLATFORM_BACKEND}" CACHE STRING "Select the platform backend")
@@ -67,14 +74,35 @@ if(PLATFORM_MACOS OR PLATFORM_IOS)
         XCODE_ATTRIBUTE_CODE_SIGNING_ALLOWED "YES"
         XCODE_ATTRIBUTE_ONLY_ACTIVE_ARCH "YES"
     )
+elseif(PLATFORM_ANDROID)
+    # Android loads a shared library through SDLActivity, it cannot start an
+    # executable. The library is called "main" because that is the name the SDL
+    # Java activity loads and calls SDL_main() from.
+    add_library(main SHARED ${SOURCES} ${HEADERS} ${IMGUI_SOURCES})
+    set_target_properties(main PROPERTIES OUTPUT_NAME "main")
+    set(NUCLEAR_ANDROID_TARGET "main")
 elseif(PLATFORM_WINDOWS)
     add_executable(${PROJECT_NAME} ${SOURCES} ${HEADERS} ${IMGUI_SOURCES} resources.rc)
 else()
     add_executable(${PROJECT_NAME} ${SOURCES} ${HEADERS} ${IMGUI_SOURCES})
 endif()
 
+# Everything below operates on whichever target was created above. On Android the
+# target is the "main" shared library instead of the runtime executable. The
+# project name is kept in a separate variable so the target can be renamed.
+set(RUNTIME_TARGET ${PROJECT_NAME})
+if(PLATFORM_ANDROID)
+    set(RUNTIME_TARGET ${NUCLEAR_ANDROID_TARGET})
+endif()
+
 # Set output directory
-if(PLATFORM_WEB)
+if(PLATFORM_ANDROID)
+    # Gradle picks the shared library up from the externalNativeBuild output and
+    # packages it into the APK; assets are handled by the android exporter.
+    set_target_properties(${RUNTIME_TARGET} PROPERTIES
+        LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin"
+    )
+elseif(PLATFORM_WEB)
     set_target_properties(${PROJECT_NAME} PROPERTIES
         OUTPUT_NAME "index"
         RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/output"
@@ -120,7 +148,9 @@ if(PLATFORM_SWITCH)
 endif()
 
 # Install target
-if(PLATFORM_MACOS)
+if(PLATFORM_ANDROID)
+    # The APK is the installable artifact, nothing to install from CMake.
+elseif(PLATFORM_MACOS)
     install(TARGETS ${PROJECT_NAME}
         BUNDLE DESTINATION .
         RUNTIME DESTINATION bin

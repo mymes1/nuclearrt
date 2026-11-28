@@ -36,7 +36,13 @@ void DebugUI::Initialize(SDL_Window* window, void* renderContext) {
 
 #if defined(NUCLEAR_BACKEND_SDL3)
 	ImGui_ImplSDL3_InitForOpenGL(window, renderContext);
+	// Android and iOS only expose OpenGL ES, which needs the ES shader dialect.
+	// The desktop backends keep the GL 3.3 core shaders.
+#if defined(PLATFORM_ANDROID) || defined(PLATFORM_IOS)
+	ImGui_ImplOpenGL3_Init("#version 300 es");
+#else
 	ImGui_ImplOpenGL3_Init("#version 330");
+#endif
 #elif defined(NUCLEAR_BACKEND_SDL2)
 	ImGui_ImplSDL2_InitForSDLRenderer(window, (SDL_Renderer*)renderContext);
 	ImGui_ImplSDLRenderer2_Init((SDL_Renderer*)renderContext);

@@ -11,3 +11,13 @@ void Extension::GenerateEvent(int conditionId)
 		frame->GenerateEvent(static_cast<int>(Type), -(80 + conditionId), this);
 	}
 }
+
+void Extension::Destroy()
+{
+	auto& frame = Application::Instance().GetCurrentFrame();
+	if (frame)
+	{
+		Visible = false;
+		frame->MarkForDeletion(this);
+	}
+}

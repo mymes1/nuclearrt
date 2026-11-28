@@ -19,4 +19,8 @@ public:
 
 	virtual bool IsGamepadConnected(int index) { return false; }
 	virtual uint8_t GetGamepadButtonState(int index) { return 0; }
+
+	// Platforms with on-screen controls (Android) report a virtual gamepad for
+	// player one, so control types 1-4 can be used even without a real pad.
+	virtual bool HasVirtualGamepad() const { return false; }
 }; 

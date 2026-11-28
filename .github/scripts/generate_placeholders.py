@@ -11,6 +11,7 @@ build the real runtime, including every extension the exporter would emit.
 """
 import argparse
 import pathlib
+import shutil
 import sys
 
 EXTENSIONS = [
@@ -55,6 +56,23 @@ def main() -> int:
 
     include = runtime / "include"
     source = runtime / "source"
+
+    # The exporter flattens each extension folder into the project's include and
+    # source directories, so do the same here. That is what makes CI compile the
+    # extension objects exactly as an exported game would.
+    extension_root = runtime / "extensions"
+    for extension_dir in sorted(extension_root.glob("*/")):
+        for part in ("include", "source"):
+            src_dir = extension_dir / part
+            if not src_dir.is_dir():
+                continue
+            for file in src_dir.rglob("*"):
+                if not file.is_file():
+                    continue
+                relative = file.relative_to(src_dir)
+                destination = (include if part == "include" else source) / relative
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(file, destination)
 
     # ObjectFactory: no objects, but every extension must be includable so a
     # change that breaks an extension header fails here rather than at export.

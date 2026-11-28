@@ -1,6 +1,8 @@
 #include "FModObjectExtension.h"
 #include "Application.h"
 
+#include <cmath>
+
 void FModObjectExtension::Initialize()
 {
 	// NaN
@@ -8,5 +10,5 @@ void FModObjectExtension::Initialize()
 
 CValue FModObjectExtension::FloatModulus(CValue a, CValue b)
 {
-	return CValue(a.GetDoubleValue() % b.GetDoubleValue());
+	return CValue(std::fmod(a.GetDoubleValue(), b.GetDoubleValue()));
 }

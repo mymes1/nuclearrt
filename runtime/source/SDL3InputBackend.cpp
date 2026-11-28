@@ -5,6 +5,7 @@
 #include "SDL3Backend.h"
 #include "Application.h"
 #include "Frame.h"
+#include "TouchController.h"
 
 #include <algorithm>
 #include <SDL3/SDL.h>
@@ -26,6 +27,12 @@ void SDL3InputBackend::GetKeyboardState(uint8_t* outBuffer)
 	{
 		outBuffer[i] = keyboardState[FusionToSDLKey(i)] ? 1 : 0;
 	}
+
+#if defined(PLATFORM_ANDROID)
+	// The on-screen D-pad and buttons are reported as the keys player one uses
+	// by default (cursor keys, space, control, shift and enter).
+	TouchController::Instance().ApplyKeyboardOverride(outBuffer);
+#endif
 }
 
 int SDL3InputBackend::GetMouseX()
@@ -34,14 +41,16 @@ int SDL3InputBackend::GetMouseX()
 	SDL_Window* window = backend->GetGraphics()->GetSDLWindow();
 	if (!window) return 0;
 	float x;
-#ifndef PLATFORM_WEB
+#if defined(PLATFORM_WEB) || defined(PLATFORM_ANDROID) || defined(PLATFORM_IOS)
+	// These platforms only have one window and no global cursor, so the mouse
+	// position is already relative to the window/surface.
+	float mouseX;
+	SDL_GetMouseState(&mouseX, NULL);
+#else
 	int windowX;
 	SDL_GetWindowPosition(window, &windowX, NULL);
 	SDL_GetGlobalMouseState(&x, NULL);
 	float mouseX = x - windowX;
-#else
-	float mouseX;
-	SDL_GetMouseState(&mouseX, NULL);
 #endif
 	
 	//get mouse position relative to render target
@@ -57,14 +66,14 @@ int SDL3InputBackend::GetMouseY()
 	SDL_Window* window = backend->GetGraphics()->GetSDLWindow();
 	if (!window) return 0;
 	float y;
-#ifndef PLATFORM_WEB
+#if defined(PLATFORM_WEB) || defined(PLATFORM_ANDROID) || defined(PLATFORM_IOS)
+	float mouseY;
+	SDL_GetMouseState(NULL, &mouseY);
+#else
 	int windowY;
 	SDL_GetWindowPosition(window, NULL, &windowY);
 	SDL_GetGlobalMouseState(NULL, &y);
 	float mouseY = y - windowY;
-#else
-	float mouseY;
-	SDL_GetMouseState(NULL, &mouseY);
 #endif
 
 	//get mouse position relative to render target
@@ -121,6 +130,15 @@ uint32_t SDL3InputBackend::GetMouseState()
 	if (DEBUG_UI.IsEnabled() && ImGui::GetIO().WantCaptureMouse) return 0;
 #endif
 
+#if defined(PLATFORM_ANDROID)
+	// SDL turns every touch into a mouse press; a finger on the on-screen pad
+	// must not click the game underneath it.
+	if (TouchController::Instance().ShouldSuppressMouse())
+	{
+		return 0;
+	}
+#endif
+
 	return SDL_GetMouseState(nullptr, nullptr);
 }
 
@@ -136,7 +154,25 @@ void SDL3InputBackend::ShowMouseCursor()
 
 bool SDL3InputBackend::IsGamepadConnected(int index)
 {
+#if defined(PLATFORM_ANDROID)
+	// touch controls emulate player one's pad so games that use the joypad
+	// control type are playable without attaching a controller
+	if (index == 0 && TouchController::Instance().IsEnabled())
+	{
+		return true;
+	}
+#endif
+
 	return index >= 0 && index < gamepads.size() && gamepads.at(index) != nullptr;
+}
+
+bool SDL3InputBackend::HasVirtualGamepad() const
+{
+#if defined(PLATFORM_ANDROID)
+	return TouchController::Instance().IsEnabled();
+#else
+	return false;
+#endif
 }
 
 uint8_t SDL3InputBackend::GetGamepadButtonState(int index)
@@ -144,6 +180,16 @@ uint8_t SDL3InputBackend::GetGamepadButtonState(int index)
 	if (!IsGamepadConnected(index)) return 0;
 
 	uint8_t state = 0;
+
+#if defined(PLATFORM_ANDROID)
+	// Physical controllers and the on-screen pad can be used at the same time.
+	state |= TouchController::Instance().GetGamepadState(index);
+#endif
+
+	if (index >= gamepads.size() || gamepads.at(index) == nullptr)
+	{
+		return state;
+	}
 
 	Sint16 leftX = SDL_GetGamepadAxis(gamepads.at(index), SDL_GAMEPAD_AXIS_LEFTX);
 	Sint16 leftY = SDL_GetGamepadAxis(gamepads.at(index), SDL_GAMEPAD_AXIS_LEFTY);
