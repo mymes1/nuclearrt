@@ -36,6 +36,20 @@ jobs:
         working-directory: exporter
         run: dotnet build --no-restore --configuration Release --verbosity normal
 
+      - name: Verify the exporter was produced
+        working-directory: exporter
+        run: |
+          dll=$(find . -name "NuclearExporter.dll" -o -name "exporter.dll" | head -1)
+          test -n "$dll" || { echo "exporter assembly missing"; find . -name "*.dll" -path "*Release*" | head -20; exit 1; }
+          echo "found: $dll"
+
+      - name: Upload the exporter
+        uses: actions/upload-artifact@v4
+        with:
+          name: exporter
+          path: exporter/**/bin/Release/**
+          if-no-files-found: warn
+
   # The runtime is only interesting once it actually links, since the extension
   # objects are compiled into the same target as the rest of the engine.
   runtime-linux:
@@ -77,6 +91,13 @@ jobs:
           test -x build/bin/nuclearrt-runtime || { echo "runtime binary missing"; ls -R build/bin || true; exit 1; }
           file build/bin/nuclearrt-runtime
 
+      - name: Upload the runtime
+        uses: actions/upload-artifact@v4
+        with:
+          name: runtime-linux
+          path: build/bin
+          if-no-files-found: warn
+
       # The raw log cannot always be downloaded, so surface the errors where they
       # are readable from the run itself.
       - name: Report errors
@@ -93,12 +114,6 @@ jobs:
             done
             # The lines after the first error carry the detail, e.g. the missing
             # dependency SDL names.
-            # For a link failure the interesting part of the command is the tail:
-            # the libraries actually being linked.
-            lk=$(grep -m1 -- "-o bin/libmain.so" "$f" | rev | cut -c1-700 | rev)
-            if [ -n "$lk" ]; then
-              echo "::error title=$f (link libs)::$lk"
-            fi
             ln=$(grep -n -m1 -iE "CMake Error" "$f" | cut -d: -f1)
             if [ -n "$ln" ]; then
               ctx=$(sed -n "${ln},$((ln+14))p" "$f" | tr '\n' ' ' | cut -c1-900)
@@ -140,19 +155,6 @@ jobs:
       - name: Generate project files
         run: python3 .github/scripts/generate_placeholders.py --runtime runtime
 
-      - name: Probe platform detection
-        run: |
-          cat > /tmp/probe.cmake <<'CMAKE'
-          message(STATUS "PROBE ANDROID=${ANDROID} WIN32=${WIN32} UNIX=${UNIX} APPLE=${APPLE} PLATFORM_ANDROID=${PLATFORM_ANDROID} PLATFORM_LINUX=${PLATFORM_LINUX}")
-          file(WRITE /tmp/probe-result.txt "ANDROID=${ANDROID} UNIX=${UNIX} WIN32=${WIN32} PLATFORM_ANDROID=${PLATFORM_ANDROID} PLATFORM_LINUX=${PLATFORM_LINUX}\n")
-          CMAKE
-          cmake -S runtime -B /tmp/probe --toolchain "$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake" \
-            -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-21 -DANDROID_STL=c++_static \
-            -DCMAKE_PROJECT_INCLUDE=/tmp/probe.cmake -DCMAKE_BUILD_TYPE=Release > /tmp/probe.log 2>&1 || true
-          result=$(cat /tmp/probe-result.txt 2>/dev/null || echo "probe file missing")
-          echo "::error title=PLATFORM PROBE::$result"
-          grep -m3 -E "CMake Error" /tmp/probe.log | while IFS= read -r l; do echo "::error title=probe error::$l"; done
-
       - name: Configure
         run: |
           cmake -S runtime -B build-android -G Ninja \
@@ -168,16 +170,6 @@ jobs:
 
       # A successful build here only means something if the shared library the
       # SDL activity loads was actually produced, so check it exists.
-      - name: Show GLES link inputs
-        if: failure() && steps.build.outcome == 'failure'
-        continue-on-error: true
-        run: |
-          grep -o "Linking GLESv2/EGL from .*" configure.log 2>/dev/null | head -1 || true
-          gr=$(grep -o "Linking GLESv2/EGL from .*" configure.log 2>/dev/null | head -1)
-          echo "::error title=GLES dir::${gr:-NOT FOUND IN configure.log}"
-          toks=$(grep -m1 -- "-o bin/libmain.so" build.log 2>/dev/null | tr ' ' '\n' | grep -E "\.so$|^-l|^-Wl" | tr '\n' ' ')
-          echo "::error title=link libs::${toks:-none}"
-
       - name: Verify libmain.so was produced
         run: |
           so=$(find build-android -name "libmain.so" | head -1)
@@ -185,6 +177,13 @@ jobs:
           echo "found: $so"
           "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-nm" -D --defined-only "$so" | grep -c "SDL_main" || true
           "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf" -h "$so" | grep -E "Machine|Type"
+
+      - name: Upload libmain.so
+        uses: actions/upload-artifact@v4
+        with:
+          name: runtime-android
+          path: build-android/bin/libmain.so
+          if-no-files-found: warn
 
       - name: Report errors
         if: failure()
@@ -200,12 +199,6 @@ jobs:
             done
             # The lines after the first error carry the detail, e.g. the missing
             # dependency SDL names.
-            # For a link failure the interesting part of the command is the tail:
-            # the libraries actually being linked.
-            lk=$(grep -m1 -- "-o bin/libmain.so" "$f" | rev | cut -c1-700 | rev)
-            if [ -n "$lk" ]; then
-              echo "::error title=$f (link libs)::$lk"
-            fi
             ln=$(grep -n -m1 -iE "CMake Error" "$f" | cut -d: -f1)
             if [ -n "$ln" ]; then
               ctx=$(sed -n "${ln},$((ln+14))p" "$f" | tr '\n' ' ' | cut -c1-900)
