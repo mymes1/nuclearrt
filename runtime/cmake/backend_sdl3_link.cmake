@@ -72,11 +72,20 @@ if(PLATFORM_ANDROID)
     if(NOT _gles_dir)
         message(FATAL_ERROR "Could not find libGLESv2.so under ${_ndk_sysroot}/usr/lib")
     endif()
-    message(STATUS "Linking GLESv2/EGL from ${_gles_dir}")
-    target_link_libraries(${RUNTIME_TARGET} PRIVATE
-        "${_gles_dir}/libGLESv2.so"
-        "${_gles_dir}/libEGL.so"
-        log android)
+    # GLES 3.0 lives in its own stub library. libGLESv2.so only exports the
+    # 2.0 entry points, so the calls this renderer makes (glGenVertexArrays,
+    # glBindVertexArray, glDrawBuffers, glBindSampler, glBlitFramebuffer, ...)
+    # come from libGLESv3.so.
+    set(_gles_libs "${_gles_dir}/libGLESv2.so")
+    if(EXISTS "${_gles_dir}/libGLESv3.so")
+        list(APPEND _gles_libs "${_gles_dir}/libGLESv3.so")
+    else()
+        message(WARNING "libGLESv3.so not found in ${_gles_dir}; GLES 3.0 symbols may not link")
+    endif()
+    list(APPEND _gles_libs "${_gles_dir}/libEGL.so")
+
+    message(STATUS "Linking GLES/EGL from ${_gles_dir}: ${_gles_libs}")
+    target_link_libraries(${RUNTIME_TARGET} PRIVATE ${_gles_libs} log android)
 
 
     return()
