@@ -78,11 +78,12 @@ if(PLATFORM_ANDROID)
         "${_gles_dir}/libEGL.so"
         log android)
 
-    # The NDK links shared libraries with --no-undefined, which fails on the
-    # GLES 3.0 entry points (glGenVertexArrays, glBlitFramebuffer, ...) that the
-    # platform driver provides at runtime rather than any library on the link
-    # line. Allow them to stay unresolved.
-    target_link_options(${RUNTIME_TARGET} PRIVATE "-Wl,--allow-shlib-undefined")
+    # The NDK links shared objects with -Wl,--no-undefined, which turns the GLES
+    # 3.0 entry points (glGenVertexArrays, glBlitFramebuffer, glBindSampler, ...)
+    # into link errors. Those come from the platform GL driver at runtime, so
+    # --allow-undefined is the correct setting here; it is placed after the
+    # toolchain's default so that it wins.
+    target_link_options(${RUNTIME_TARGET} PRIVATE "-Wl,--allow-undefined")
     return()
 endif()
 

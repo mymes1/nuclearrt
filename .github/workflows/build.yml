@@ -88,7 +88,7 @@ jobs:
             [ -f "$f" ] || continue
             # Annotations are the one output that can be read back through the
             # API, so emit the interesting lines as ::error:: records.
-            grep -iE "error|undefined reference|fatal" "$f" | head -25 | while IFS= read -r line; do
+            grep -iE -A1 "undefined symbol|error:|fatal" "$f" | head -40 | while IFS= read -r line; do
               echo "::error title=$f::$line"
             done
             # The lines after the first error carry the detail, e.g. the missing
@@ -193,7 +193,7 @@ jobs:
             [ -f "$f" ] || continue
             # Annotations are the one output that can be read back through the
             # API, so emit the interesting lines as ::error:: records.
-            grep -iE "error|undefined reference|fatal" "$f" | head -25 | while IFS= read -r line; do
+            grep -iE -A1 "undefined symbol|error:|fatal" "$f" | head -40 | while IFS= read -r line; do
               echo "::error title=$f::$line"
             done
             # The lines after the first error carry the detail, e.g. the missing
