@@ -1,4 +1,4 @@
-// Copyright (c) Mathias Kaerlev 2014.
+﻿// Copyright (c) Mathias Kaerlev 2014.
 
 // This file is part of Chowdren.
 
@@ -31,7 +31,9 @@ LPCWSTR BUILD_NAMES[] = {
     L"NuclearRT (Source + Windows (Debug))",
     L"NuclearRT (Source + Windows (Release))",
     L"NuclearRT (Source + Web)",
-    L"NuclearRT (Source + Switch (WSL))"
+    L"NuclearRT (Source + Switch (WSL))",
+    L"NuclearRT (Source + Android (Debug))",
+    L"NuclearRT (Source + Android (Release))"
 };
 
 LPCWSTR BUILD_FILTERS[] = {
@@ -39,7 +41,9 @@ LPCWSTR BUILD_FILTERS[] = {
     L"CMake config|CMakeLists.txt||",
     L"CMake config|CMakeLists.txt||",
     L"CMake config|CMakeLists.txt||",
-    L"CMake config|CMakeLists.txt||"
+    L"CMake config|CMakeLists.txt||",
+    L"Android project|*.gradle||",
+    L"Android project|*.gradle||"
 };
 
 LPCWSTR SELECTOR_TITLES[] = {
@@ -47,10 +51,14 @@ LPCWSTR SELECTOR_TITLES[] = {
     L"Save as NuclearRT (Source + Windows (Debug))",
     L"Save as NuclearRT (Source + Windows (Release))",
     L"Save as NuclearRT (Source + Web)",
-    L"Save as NuclearRT (Source + Switch (WSL))"
+    L"Save as NuclearRT (Source + Switch (WSL))",
+    L"Save as NuclearRT (Source + Android (Debug))",
+    L"Save as NuclearRT (Source + Android (Release))"
 };
 
 LPCWSTR DEFAULT_EXTENSIONS[] = {
+    L".txt",
+    L".txt",
     L".txt",
     L".txt",
     L".txt",
@@ -77,7 +85,7 @@ BOOL APIENTRY DllMain( HANDLE hModule,
 // Return the number of build types added by the dll
 int WINAPI GetNumberOfBuildTypes()
 {
-    return 5;
+    return 7;
 }
 
 // Return the name of a given build type

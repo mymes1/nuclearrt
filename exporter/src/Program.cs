@@ -136,6 +136,14 @@ namespace NuclearRTExporter
 				PakBuilder pakBuilder = new PakBuilder();
 				pakBuilder.Build(ccnReader, mfaReader, outputDir);
 
+				// Android needs a Gradle project around the runtime sources
+				if (settings.BuildType == BuildType.AndroidDebug || settings.BuildType == BuildType.AndroidRelease)
+				{
+					Log("Generating Android project...");
+					AndroidExporter androidExporter = new AndroidExporter(exporter);
+					androidExporter.Export();
+				}
+
 				// Compile the project
 				Log("Compiling project...");
 				Compiler compiler = new Compiler();

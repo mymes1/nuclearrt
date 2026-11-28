@@ -28,6 +28,7 @@ NuclearRT is a fast, open-source, cross-platform C++ runtime for Clickteam Fusio
 - macOS (Intel & Apple Silicon)
 - Web
 - Switch (Homebrew)
+- Android
 
 ## Supported Backends
 - SDL3
@@ -41,6 +42,10 @@ NuclearRT is a fast, open-source, cross-platform C++ runtime for Clickteam Fusio
   - Emscripten
 - Switch:
   - DevkitPro, SDL2 Portlibs
+- Android:
+  - Android SDK 35 + NDK 27.2.12479018
+  - CMake 3.22.1 (through the SDK manager)
+  - JDK 17
 
 ## Usage
 
@@ -60,6 +65,38 @@ If you make any changes to the exporter:
 
 If you make any changes to the base runtime:
 1. Build the application in Fusion.
+
+## Android
+
+Building an Android APK works the same way as every other build type: pick
+`NuclearRT (Source + Android (Debug))` or `NuclearRT (Source + Android (Release))`
+in Fusion. Alongside the exported sources the exporter writes an `android/`
+Gradle project in the output folder, then calls `gradlew assembleDebug` /
+`assembleRelease` and copies the resulting APK next to it.
+
+The generated project needs the third party sources and the Android toolchain,
+so the first build has two extra steps:
+
+1. Run `android/configure_android.sh` (or `configure_android.bat` on Windows) in the
+   output folder. It clones SDL 3.4.8 into `android/app/jni`.
+2. Make sure `ANDROID_HOME` points at your SDK, or copy
+   `android/local.properties.template` to `android/local.properties` and set `sdk.dir`.
+
+Then either build from Fusion or run `./gradlew assembleDebug` in the `android`
+folder. `android/run.sh` clones SDL if needed, builds and installs the debug APK on
+the first connected device (`adb devices` to check).
+
+Notes:
+- The game data (pak files) is copied into `app/src/main/assets`, next to an
+  `assets.list` manifest, because the APK asset folder cannot be enumerated at
+  runtime. The device log is tagged `NuclearRT` (`adb logcat -s NuclearRT SDL`).
+- Only the SDL3 backend is available on Android; it renders through OpenGL ES 3.0.
+- Touch input is mapped to the player one controls: an on-screen D-pad drives the
+  cursor keys, and the A/B/X/Y buttons map to space, control, shift and enter.
+  Bluetooth and USB controllers keep working alongside the touch pad.
+- The activity inherits from `org.libsdl.app.SDLActivity`, so the usual hardware
+  features (gamepads, USB devices, audio) behave exactly as they do in SDL's own
+  Android projects.
 
 ## Contributing
 
