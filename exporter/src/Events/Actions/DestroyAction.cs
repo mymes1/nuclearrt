@@ -6,7 +6,9 @@ using CTFAK.Utils;
 
 public class DestroyAction : ActionBase
 {
-	public override int[] ObjectType { get; set; } = [2, 3, 7];
+	// Sub-Application (9) is a built in object implemented as an extension, so it
+	// is destroyed through the same action and needs the same selection handling.
+	public override int[] ObjectType { get; set; } = [2, 3, 7, 9];
 	public override int Num { get; set; } = 24;
 
 	public override string Build(EventBase eventBase, ref string nextLabel, ref int orIndex, Dictionary<string, object>? parameters = null, string ifStatement = "if (")

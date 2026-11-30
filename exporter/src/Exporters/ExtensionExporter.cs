@@ -42,7 +42,8 @@ public static class ExtensionExporterRegistry
 		new IntegerSplitExporter(),
 		new SecToHMSExporter(),
 		new KcRuntimeExporter(),
-		new storefloatExporter()
+		new storefloatExporter(),
+		new SubApplicationExporter()
 	];
 
 	public static ExtensionExporter? GetExporterByObjectInfo(int objectInfo, int frameIndex)

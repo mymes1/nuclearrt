@@ -109,6 +109,15 @@ public class ObjectInfoExporter : BaseExporter
 
 		string objectTypeClass = ExpressionConverter.GetObjectClassName(objectInfo.handle, objectInfo.ObjectType);
 		string additionalParameters = "";
+
+		// A sub-application keeps its geometry in the object's system data rather
+		// than in extension data, so its constructor arguments come from there.
+		if (objectInfo.ObjectType == 9)
+		{
+			string geometry = SubApplicationExporter.SubApplicationArguments(objectInfo);
+			additionalParameters = $", {geometry}";
+		}
+
 		if (objectInfo.ObjectType >= 32)
 		{
 			objectTypeClass = "Extension";

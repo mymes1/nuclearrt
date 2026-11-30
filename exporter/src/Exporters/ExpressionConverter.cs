@@ -612,6 +612,9 @@ public class ExpressionConverter
 			case 5: return "Score";
 			case 6: return "Lives";
 			case 7: return "Counter";
+			// Sub-Application is a built in object rather than an extension, but it
+			// is implemented by one, so it resolves through the same registry.
+			case 9: return "SubApplicationExtension";
 			case >= 32:
 				ObjectInfo objectData = Exporter.Instance.GameData.frameitems[objectInfo];
 				ExtensionExporter exporter = ExtensionExporterRegistry.GetExporterForObject(objectData, objectInfo)!;
