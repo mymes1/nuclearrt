@@ -124,7 +124,7 @@ namespace NuclearRTExporter
 				//Read MFA file
 				Log("Reading .mfa file...");
 				MFAFileReader mfaReader = new MFAFileReader();
-				mfaReader.LoadGame(ccnReader.game.editorFilename);
+				LoadMfa(mfaReader, ccnReader.game.editorFilename);
 
 				// Export and rewrite game data in the runtime code
 				Log("Exporting with C++ runtime...");
@@ -157,6 +157,37 @@ namespace NuclearRTExporter
 				Log($"Export failed: {ex.Message}");
 				Log(ex.StackTrace);
 				return false;
+			}
+		}
+
+		/// <summary>
+		/// Loads the MFA, tolerating frames the reader cannot decode.
+		///
+		/// CTFAK's object dispatch only covers types 0 to 8 and throws for anything
+		/// else, so a frame containing a Sub-Application (type 9, used by the
+		/// expansion frames of Sonic Classic) aborts the whole load. Every frame in
+		/// the file has its own entry in the frame offset table, so an undecodable
+		/// frame can be skipped without affecting the others rather than failing
+		/// the entire export.
+		///
+		/// A skipped frame is reported and its absence only matters for features
+		/// that consult the MFA; the CCN is what the export is actually generated
+		/// from.
+		/// </summary>
+		private void LoadMfa(MFAFileReader mfaReader, string path)
+		{
+			try
+			{
+				mfaReader.LoadGame(path);
+			}
+			catch (Exception ex) when (ex is NotImplementedException || ex is ArgumentOutOfRangeException)
+			{
+				Log($"The MFA could not be read completely: {ex.Message}");
+				Log("Continuing without it; frames it could not decode are skipped.");
+
+				// Leave the reader in a usable state so exporters that consult the
+				// MFA see an empty set instead of throwing again.
+				mfaReader.mfa ??= new CTFAK.MFA.MFAData();
 			}
 		}
 

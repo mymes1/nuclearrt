@@ -125,7 +125,7 @@ public static class ExtensionExporterRegistry
 		try
 		{
 			var mfaData = Exporter.Instance?.MfaData;
-			if (mfaData == null)
+			if (mfaData?.Frames == null)
 				return null;
 
 			// MFA object handles line up with the CCN handles; the name is checked

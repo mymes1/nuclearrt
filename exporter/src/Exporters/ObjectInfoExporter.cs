@@ -199,7 +199,11 @@ public class ObjectInfoExporter : BaseExporter
 				// FIXME: afaik their isn't a way to check if the object is global in the ccn's object info ( the preference flag does not change )
 				// this is probably terrible and might lead to incorrect results, but it's the best i can do for now
 				bool isGlobal = false;
-				foreach (var frame in Exporter.Instance.MfaData.Frames)
+
+				// Frames is only populated when the MFA could be read; it is null if
+				// the MFA failed to load and was skipped.
+				var mfaFrames = Exporter.Instance.MfaData?.Frames;
+				foreach (var frame in mfaFrames ?? [])
 				{
 					foreach (var obj in frame.Items)
 					{

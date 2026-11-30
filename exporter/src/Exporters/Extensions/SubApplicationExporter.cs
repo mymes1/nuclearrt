@@ -14,11 +14,12 @@ using CTFAK.MMFParser.EXE.Loaders.Events.Parameters;
 /// and it destroys them again when the file is not there. There are no
 /// conditions and no expressions on these objects anywhere in the game.
 ///
-/// Running a Fusion frame from an external file is not something the runtime
-/// does, so the object is modelled: it remembers the application path it was
-/// pointed at, reports whether that file exists, and draws a "missing" panel
-/// when the expansion is not installed. That is what the game's own events
-/// check for, so the fall back to the normal level select keeps working.
+/// Running a Fusion application out of a separate file is not something the
+/// runtime does, so the object is modelled: it remembers the path it was pointed
+/// at, tests that file the same way the File object does, and only reports
+/// itself as running when the file is present. The game's own "NOT File: ...
+/// exists" branches then destroy these objects and fall back to the level
+/// select, which is the behaviour that matters.
 /// </summary>
 public class SubApplicationExporter : ExtensionExporter
 {
@@ -67,6 +68,9 @@ public class SubApplicationExporter : ExtensionExporter
 			var mfa = Exporter.Instance?.MfaData;
 			if (mfa?.Frames == null)
 				return null;
+
+			// Frames is only filled when the MFA could be read; when it could not
+			// (an undecodable object anywhere in the file), the CCN copy is used.
 
 			foreach (var frame in mfa.Frames)
 			{
