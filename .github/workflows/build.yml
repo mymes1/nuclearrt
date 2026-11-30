@@ -33,8 +33,21 @@ jobs:
         run: dotnet restore
 
       - name: Build
+        id: build
         working-directory: exporter
-        run: dotnet build --no-restore --configuration Release --verbosity normal
+        run: dotnet build --no-restore --configuration Release --verbosity normal 2>&1 | tee build.log; exit ${PIPESTATUS[0]}
+
+      # The compiler output has to be readable through the API, so surface the
+      # error lines as annotations.
+      - name: Report errors
+        if: failure() && steps.build.outcome == 'failure'
+        continue-on-error: true
+        working-directory: exporter
+        run: |
+          grep -E "error [A-Z]+[0-9]+" build.log | head -20 | while IFS= read -r l; do
+            echo "::error title=dotnet::$l"
+          done
+          echo "::error title=dotnet (tail)::$(tail -5 build.log | tr '\n' ' ')"
 
       - name: Verify the exporter was produced
         working-directory: exporter
