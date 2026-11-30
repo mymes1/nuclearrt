@@ -31,7 +31,13 @@ public class ExtensionFolderExporter : BaseExporter
 		{
 			if (oi.Value.properties is ObjectCommon common)
 			{
-				if (common.ExtensionOffset == 0 || common.ExtensionData == null)
+				// Sub-Application is a built in object rather than an extension, so
+				// it carries no extension data. It is still implemented by a class
+				// in the runtime and needs its header included and its folder
+				// copied like any other.
+				bool isSubApplication = oi.Value.ObjectType == 9;
+
+				if (!isSubApplication && (common.ExtensionOffset == 0 || common.ExtensionData == null))
 					continue;
 
 				ExtensionExporter extension = ExtensionExporterRegistry.GetExporterForObject(oi.Value, oi.Key)!;

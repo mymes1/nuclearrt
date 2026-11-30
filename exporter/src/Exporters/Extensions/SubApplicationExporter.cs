@@ -40,9 +40,16 @@ public class SubApplicationExporter : ExtensionExporter
 	/// <summary>
 	/// Builds the extra constructor arguments for a sub-application object:
 	/// width, height and the frame it starts on.
+	///
+	/// The MFA is preferred because its layout for these objects is verified
+	/// against the real game; the CCN copy is used as a fall back.
 	/// </summary>
 	public static string SubApplicationArguments(CTFAK.CCN.Chunks.Objects.ObjectInfo objectInfo)
 	{
+		var fromMfa = FromMfa(objectInfo.name);
+		if (fromMfa != null)
+			return $"{fromMfa.Value.width}, {fromMfa.Value.height}, {fromMfa.Value.startFrame}";
+
 		if (objectInfo.properties is CTFAK.CCN.Chunks.Objects.ObjectCommon common &&
 			common.SubApplication != null)
 		{
@@ -51,6 +58,35 @@ public class SubApplicationExporter : ExtensionExporter
 		}
 
 		return "0, 0, 0";
+	}
+
+	private static (int width, int height, int startFrame)? FromMfa(string objectName)
+	{
+		try
+		{
+			var mfa = Exporter.Instance?.MfaData;
+			if (mfa?.Frames == null)
+				return null;
+
+			foreach (var frame in mfa.Frames)
+			{
+				foreach (var obj in frame.Items)
+				{
+					if (obj.ObjectType != 9 || obj.Name != objectName)
+						continue;
+
+					if (obj.Loader is CTFAK.Core.MFA.MFAObjectLoaders.MFASubApplication sub)
+						return (Math.Max(0, sub.width), Math.Max(0, sub.height), sub.startFrame);
+				}
+			}
+		}
+		catch
+		{
+			// A frame that failed to load should not stop the export; the CCN copy
+			// is still there.
+		}
+
+		return null;
 	}
 
 	#region Conditions
