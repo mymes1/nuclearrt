@@ -61,7 +61,7 @@ public class SubApplicationExporter : ExtensionExporter
 			// nothing while a wild one would produce a nonsense instance size.
 			int width = ClampDimension(sub.odCx);
 			int height = ClampDimension(sub.odCy);
-			return $"{width}, {height}, {Math.Max(0, sub.odNStartFrame)}";
+			return $"{width}, {height}, {Math.Max(0, (int)sub.odNStartFrame)}";
 		}
 
 		return "0, 0, 0";
