@@ -58,19 +58,34 @@ if(PLATFORM_ANDROID)
     endif()
 
     # The sysroot directories are named by target triple (aarch64-linux-android),
-    # not by ABI name (arm64-v8a), so glob for the triple rather than guessing.
-    file(GLOB _gles_candidates
-        "${_ndk_sysroot}/usr/lib/*-linux-android*/[0-9]*/libGLESv2.so")
-    list(SORT _gles_candidates)
-    if(_gles_candidates)
-        list(GET _gles_candidates 0 _gles_first)
-        get_filename_component(_gles_dir "${_gles_first}" DIRECTORY)
+    # not by ABI name (arm64-v8a). Map the ABI being built to its triple rather
+    # than globbing: a glob plus "take the first" silently links the arm64 stub
+    # into an armeabi-v7a or x86_64 build, which fails at runtime.
+    if(CMAKE_ANDROID_ARCH_ABI STREQUAL "arm64-v8a")
+        set(_android_triple "aarch64-linux-android")
+    elseif(CMAKE_ANDROID_ARCH_ABI STREQUAL "armeabi-v7a")
+        set(_android_triple "armv7a-linux-androideabi")
+    elseif(CMAKE_ANDROID_ARCH_ABI STREQUAL "x86_64")
+        set(_android_triple "x86_64-linux-android")
+    elseif(CMAKE_ANDROID_ARCH_ABI STREQUAL "x86")
+        set(_android_triple "i686-linux-android")
     else()
-        set(_gles_dir "")
+        set(_android_triple "")
+    endif()
+
+    set(_gles_dir "")
+    if(_android_triple)
+        file(GLOB _gles_candidates
+            "${_ndk_sysroot}/usr/lib/${_android_triple}/[0-9]*/libGLESv2.so")
+        list(SORT _gles_candidates)
+        if(_gles_candidates)
+            list(GET _gles_candidates 0 _gles_first)
+            get_filename_component(_gles_dir "${_gles_first}" DIRECTORY)
+        endif()
     endif()
 
     if(NOT _gles_dir)
-        message(FATAL_ERROR "Could not find libGLESv2.so under ${_ndk_sysroot}/usr/lib")
+        message(FATAL_ERROR "Could not find libGLESv2.so for ABI \"${CMAKE_ANDROID_ARCH_ABI}\" under ${_ndk_sysroot}/usr/lib")
     endif()
     # GLES 3.0 lives in its own stub library. libGLESv2.so only exports the
     # 2.0 entry points, so the calls this renderer makes (glGenVertexArrays,
